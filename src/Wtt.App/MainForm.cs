@@ -2,6 +2,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Wtt.App.Bridge;
 using Wtt.App.Web;
+using Wtt.App.Windowing;
 using Wtt.Infrastructure.Diagnostics;
 
 namespace Wtt.App;
@@ -9,20 +10,25 @@ namespace Wtt.App;
 /// <summary>
 /// The app's one window: a web view on the app's own pages, answering their bridge messages off the window's thread.
 /// When the pages cannot be shown — no runtime, a crashed page, a data file it cannot use — the window shows the host's
-/// own message instead and stays that way until the app is restarted.
+/// own message instead and stays that way until the app is restarted. It opens where it was left, or at its first size in
+/// the middle of the primary screen, and keeps its normal bounds for the next start.
 /// </summary>
 internal sealed class MainForm : Form
 {
     private const int WmSettingChange = 0x001A;
     private const int WmTimeChange = 0x001E;
 
+    private static readonly Size FirstClientSize = new(1100, 720);
+
     private readonly AppFolders folders;
     private readonly ErrorLog log;
     private readonly BridgeHost bridge;
     private readonly Task data;
-    private WebView2? view = new() { Dock = DockStyle.Fill };
+    private WebView2? view;
+    private Rectangle normalBounds;
+    private FormWindowState shownState;
 
-    public MainForm(AppFolders folders, ErrorLog log, BridgeHost bridge, Task data)
+    public MainForm(AppFolders folders, ErrorLog log, BridgeHost bridge, Task data, WindowPlacement? placement, WindowLook look)
     {
         this.folders = folders;
         this.log = log;
@@ -30,10 +36,61 @@ internal sealed class MainForm : Form
         this.data = data;
         Text = "Work Time Tracker";
         Icon = LoadIcon();
-        ClientSize = new Size(1100, 720);
+        BackColor = look.Background;
+        ForeColor = look.Text;
         MinimumSize = new Size(640, 480);
-        StartPosition = FormStartPosition.CenterScreen;
+        StartPosition = FormStartPosition.Manual;
+        PlaceAt(placement);
+        view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = look.Background };
         Controls.Add(view);
+    }
+
+    /// <summary>Where and how large the window is in its normal state, and whether it is maximized, or was before it was minimized.</summary>
+    public WindowPlacement Placement => new(normalBounds, shownState == FormWindowState.Maximized);
+
+    /// <summary>A later start's signal, from any thread: the window restored as it was before it was minimized, and activated.</summary>
+    public void ComeForward()
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        try
+        {
+            BeginInvoke(() =>
+            {
+                if (WindowState == FormWindowState.Minimized)
+                {
+                    WindowState = shownState;
+                }
+
+                Activate();
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            // The window is closing.
+        }
+    }
+
+    private void PlaceAt(WindowPlacement? placement)
+    {
+        if (placement is null)
+        {
+            ClientSize = FirstClientSize;
+            var primary = Screen.PrimaryScreen?.WorkingArea ?? Rectangle.Empty;
+            Location = WindowPlacement.Centred(Size, primary);
+            shownState = FormWindowState.Normal;
+        }
+        else
+        {
+            Bounds = placement.Normal;
+            shownState = placement.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+            WindowState = shownState;
+        }
+
+        normalBounds = Bounds;
     }
 
     private static Icon LoadIcon()
@@ -67,9 +124,31 @@ internal sealed class MainForm : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
+        var state = WindowState;
         if (view is not null)
         {
-            view.Visible = WindowState != FormWindowState.Minimized;
+            view.Visible = state != FormWindowState.Minimized;
+        }
+
+        if (state != FormWindowState.Minimized)
+        {
+            shownState = state;
+        }
+
+        KeepNormalBounds();
+    }
+
+    protected override void OnMove(EventArgs e)
+    {
+        base.OnMove(e);
+        KeepNormalBounds();
+    }
+
+    private void KeepNormalBounds()
+    {
+        if (WindowState == FormWindowState.Normal)
+        {
+            normalBounds = Bounds;
         }
     }
 

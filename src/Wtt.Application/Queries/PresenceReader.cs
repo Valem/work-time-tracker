@@ -27,12 +27,16 @@ public sealed class PresenceReader(
     private static readonly TimeSpan MarginBefore = TimeSpan.FromDays(7);
     private static readonly TimeSpan MarginAfter = TimeSpan.FromDays(3);
 
-    public async Task<PresenceTimeline> AroundAsync(DateOnly first, DateOnly last, HistoryView view = HistoryView.AsRecorded)
+    public Task<PresenceTimeline> AroundAsync(DateOnly first, DateOnly last, HistoryView view = HistoryView.AsRecorded) =>
+        AroundAsync(first, last, clock.GetUtcNow(), view);
+
+    /// <summary>As the other overload, reading up to <paramref name="now"/>: a use still open then ends there.</summary>
+    public async Task<PresenceTimeline> AroundAsync(DateOnly first, DateOnly last, DateTimeOffset now, HistoryView view = HistoryView.AsRecorded)
     {
         var start = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) - MarginBefore;
         var end = DateTimeOffsetExtensions.Min(
             new DateTimeOffset(last.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) + MarginAfter,
-            clock.GetUtcNow());
+            now);
         if (end <= start)
         {
             return PresenceTimeline.Empty;

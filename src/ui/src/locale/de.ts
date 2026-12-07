@@ -1,5 +1,10 @@
 import type { Language } from './types';
 
+const work = 'Arbeit';
+const lunchPause = 'Mittagspause';
+const eveningPause = 'Abendpause';
+const eveningUse = 'Nutzung nach der Abendpause';
+
 /** German, in Swiss spelling. */
 export const german: Language = {
   tag: 'de',
@@ -67,14 +72,31 @@ export const german: Language = {
   week: {
     heading: (week, from, to) => `Woche ${week} · ${from} – ${to}`,
     previous: '‹',
-    previousHint: 'Vorherige Woche',
+    previousHint: 'Vorherige Woche (←)',
     next: '›',
-    nextHint: 'Nächste Woche',
+    nextHint: 'Nächste Woche (→)',
+    thisWeek: 'Diese Woche',
     pause: (duration) => `Pause ${duration}`,
     total: (duration) => `Wochentotal ${duration}`,
     rebuilt: 'rekonstruiert',
     rebuiltHint: 'Aus dem Windows-Verlauf rekonstruiert, weniger genau',
     openDay: (day) => `${day} öffnen`,
+    running: 'läuft',
+    minimum: 'Mindestpause',
+    key: 'Legende',
+  },
+  today: {
+    heading: 'Heute',
+    soFar: 'bisher',
+    since: (start) => `seit ${start}`,
+    now: 'jetzt',
+    nowAt: (time) => `jetzt ${time}`,
+  },
+  segments: {
+    work,
+    lunch: lunchPause,
+    eveningPause,
+    eveningUse,
   },
   marks: {
     holiday: 'Ferien',
@@ -189,13 +211,13 @@ export const german: Language = {
     total: 'Total',
     noUse: 'An diesem Tag wurde der Laptop nicht genutzt.',
     timeline: 'Tagesverlauf',
-    work: 'Arbeit',
-    eveningUse: 'Nutzung nach der Abendpause',
+    work,
+    eveningUse,
     ignoredWake: 'Windows von selbst aufgewacht',
     roles: {
-      lunch: 'Mittagspause',
+      lunch: lunchPause,
       night: 'Nachtpause',
-      evening: 'Abendpause',
+      evening: eveningPause,
     },
     legendEntry: (kind, times) => `${kind} ${times.join(', ')}`,
     explained: 'So kommt der Tag zustande',

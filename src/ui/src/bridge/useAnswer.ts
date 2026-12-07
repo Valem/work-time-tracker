@@ -14,9 +14,16 @@ interface Held<T extends MessageType> {
 
 /**
  * Asks the host whenever the key or the refresh tick changes. A refresh keeps showing the last answer until the new one
- * arrives; a new key (another week or day) shows nothing of the old one.
+ * arrives; a new key (another week or day) shows nothing of the old one — unless the caller keeps it, so the old answer
+ * stays in view until the new key's arrives.
  */
-export function useAnswer<T extends MessageType>(type: T, payload: RequestOf<T>, key: string, tick: number): Answer<T> {
+export function useAnswer<T extends MessageType>(
+  type: T,
+  payload: RequestOf<T>,
+  key: string,
+  tick: number,
+  keepAcrossKeys = false,
+): Answer<T> {
   const [held, setHeld] = useState<Held<T>>({ key, answer: { kind: 'waiting' } });
 
   useEffect(() => {
@@ -31,5 +38,9 @@ export function useAnswer<T extends MessageType>(type: T, payload: RequestOf<T>,
     // The key stands for the payload, which is a new object at every render.
   }, [type, key, tick]);
 
-  return held.key === key ? held.answer : { kind: 'waiting' };
+  if (held.key === key || (keepAcrossKeys && held.answer.kind === 'answered')) {
+    return held.answer;
+  }
+
+  return { kind: 'waiting' };
 }

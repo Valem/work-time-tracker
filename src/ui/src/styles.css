@@ -256,6 +256,19 @@ main[data-wide] {
   line-height: 1;
 }
 
+.step[aria-disabled="true"],
+.this-week[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.this-week {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
 .days {
   margin: 0;
   padding: 0;
@@ -270,17 +283,38 @@ main[data-wide] {
   border-top: 1px solid var(--line);
 }
 
-.day-row {
+main[data-screen="week"] {
+  max-width: 76rem;
+}
+
+.week-screen {
+  --week-columns: 7rem minmax(12rem, 1fr) 7.5rem 14rem 3.5rem 10.25rem;
+  --week-gap: 0.85rem;
+  container: week-screen / inline-size;
   display: grid;
-  grid-template-columns: 9rem 9rem 7.5rem 4rem 1fr;
+  gap: 1.25rem;
+}
+
+.week-screen .clock-row,
+.day-row,
+.week-axis {
+  display: grid;
+  grid-template-columns: var(--week-columns);
+  column-gap: var(--week-gap);
   align-items: center;
-  gap: 1rem;
+}
+
+.day-row {
   width: 100%;
-  padding: 0.65rem 1rem;
+  padding: 0.55rem 1rem;
   border: 0;
   background: transparent;
   text-align: left;
   font-variant-numeric: tabular-nums;
+}
+
+.day-row .facts {
+  display: contents;
 }
 
 .day-row:hover {
@@ -297,7 +331,41 @@ main[data-wide] {
 }
 
 .day-row .pause {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.day-row .deducted {
+  color: var(--text);
+}
+
+.minimum {
+  padding: 0 0.4rem;
+  border: 1px solid var(--lunch);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
+.day-row[data-place="ahead"] {
+  color: var(--muted);
+}
+
+.day-row[aria-current="date"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.day-row[aria-current="date"] .day-label {
+  font-weight: 600;
+}
+
+.day-row .track.clocked {
+  height: 1.1rem;
+  border-radius: 4px;
 }
 
 .day-row .mark {
@@ -309,9 +377,9 @@ main[data-wide] {
 
 .day-mark {
   padding: 0.05rem 0.5rem;
-  border-radius: 999px;
+  border-radius: 0.75rem;
   font-size: 0.8rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .day-mark[data-kind="holiday"] {
@@ -339,12 +407,371 @@ main[data-wide] {
   color: var(--plan-free-text);
 }
 
+.week-axis,
+.week-key {
+  padding: 0 calc(1rem + 1px);
+}
+
+.week-key {
+  margin-top: 0.25rem;
+}
+
 .week-total {
   margin: 0.75rem 1rem 0 0;
   text-align: right;
   font-weight: 600;
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Today */
+
+.today-card {
+  padding: 0.85rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.today-card .clock-row {
+  align-items: start;
+}
+
+.today-label h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.today-date {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-figures {
+  grid-column: 3 / -1;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-total {
+  margin: 0;
+  color: var(--muted);
+}
+
+.today-total strong {
+  color: var(--text);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.today-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.today-key {
+  margin-top: 0.4rem;
+}
+
+.track-wrap {
+  position: relative;
+  padding-top: 1.3rem;
+}
+
+.track.clocked {
+  display: block;
+}
+
+.track.clocked[data-size="big"] {
+  height: 2.25rem;
+}
+
+.track.clocked .segment {
+  left: calc((var(--from) - var(--clock-from)) / (var(--clock-to) - var(--clock-from)) * 100%);
+  width: calc((var(--to) - var(--from)) / (var(--clock-to) - var(--clock-from)) * 100%);
+}
+
+.now {
+  position: absolute;
+  top: 1.3rem;
+  bottom: 0;
+  left: calc((var(--at) - var(--clock-from)) / (var(--clock-to) - var(--clock-from)) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.now-label {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours.clocked {
+  display: block;
+}
+
+/* Stronger than the day view's first and last hour mark: here the clock's own edges decide. */
+.week-screen .hours.clocked span {
+  left: calc((var(--at) - var(--clock-from)) / (var(--clock-to) - var(--clock-from)) * 100%);
+  transform: translateX(-50%);
+}
+
+.week-screen .hours.clocked span[data-edge="from"] {
+  transform: none;
+}
+
+.week-screen .hours.clocked span[data-edge="to"] {
+  transform: translateX(-100%);
+}
+
+.week-screen .hours.clocked {
+  container: hours / inline-size;
+}
+
+/* Hour labels: every label is as wide as «24:00» (tabular figures at 0.75rem, about 1.8rem); an edge label sits beside its
+   mark, the others are centred on theirs. Two neighbours keep a clear gap of at least 0.5rem while the hours between them
+   take 3.2rem or more: so every third hour keeps its label while three hours take 3.2rem, every sixth while six hours do,
+   and 00:00, 12:00 and 24:00 below that. N hours take (width × N × 60 / the clock's minutes), and the clock runs from its
+   start (data-from) to 24:00, so each start has its own thresholds: its minutes / (N × 60) × 3.2rem. The rules below cover
+   the starts the host can send while its clock begins at 06:00 or the earlier whole hour (ClockStart in Views.cs); a later
+   or uneven start keeps every label until rules for it are added. */
+
+@container hours (width < calc(1440 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="0"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1380 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="60"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1320 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="120"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1260 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="180"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1200 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="240"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1140 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="300"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1080 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="360"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1440 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="0"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1380 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="60"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1320 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="120"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1260 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="180"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1200 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="240"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1140 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="300"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1080 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="360"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+/* The layout steps follow from the columns: a change to --week-columns, --week-gap or the rows' padding moves them.
+   - 60.75rem: the wide layout's six columns at their least (7 + 12 + 7.5 + 14 + 3.5 + 10.25 = 54.25rem), five gaps of
+     0.85rem and each row's 1rem padding and 1px border on both sides (60.63rem). The marks column holds the national
+     holidays' marks on one line («Feiertag · Nationalfeiertag»); a longer mark wraps within it.
+   - 34rem: the mid layout keeps 7rem for the day's name, 3.5rem for the total, two gaps and the row's padding and border
+     (about 14.3rem) beside the timeline; narrower, its timeline would fall below the 19.2rem an 06:00 clock needs for its
+     three-hour labels, so the day's name moves above it.
+   - 40rem: the week's head on one line — two 2.25rem steps, the longest heading («Woche 53 · Mo 28.12.2026 –
+     So 03.01.2027»), «Diese Woche» and three 0.75rem gaps; narrower, the heading takes a line of its own. */
+
+/* Below the width the six columns need, each day's figures go under its timeline; every timeline keeps one column. */
+
+@container week-screen (width < 60.75rem) {
+  .today-card,
+  .week {
+    --week-columns: 7rem minmax(0, 1fr) 3.5rem;
+  }
+
+  .week-screen .clock-row,
+  .day-row {
+    row-gap: 0.3rem;
+  }
+
+  .today-label {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .today-figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 1rem;
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  .today-facts {
+    margin: 0;
+  }
+
+  .today-line {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .day-row .day-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .day-row .line {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .day-row .total {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .day-row .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 1rem;
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .day-row .mark {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+}
+
+/* Narrower still, the day's name stands above its timeline and every timeline spans the full width. */
+
+@container week-screen (width < 34rem) {
+  .today-card,
+  .week {
+    --week-columns: minmax(0, 1fr) auto;
+  }
+
+  .today-label {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .today-figures {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .today-line {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .day-row .line {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .day-row .total {
+    grid-column: 2;
+  }
+
+  .day-row .facts {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .day-row .pause {
+    flex-wrap: wrap;
+  }
+
+  .day-row .mark {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .week-axis > span:first-child {
+    display: none;
+  }
+
+  .week-axis .hours {
+    grid-column: 1 / -1;
+  }
+}
+
+@container week-screen (width < 40rem) {
+  .week-head {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .week-head h1 {
+    flex-basis: 100%;
+    order: -1;
+  }
 }
 
 /* Day */
@@ -1266,11 +1693,69 @@ select {
 }
 
 @media (max-width: 720px) {
-  .day-row {
-    grid-template-columns: 1fr auto;
-  }
-
   .figures {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Contrast themes: every kind on a timeline keeps a system colour and a pattern of its own, apart from the empty track. */
+
+@media (forced-colors: active) {
+  .track {
+    border: 1px solid CanvasText;
+  }
+
+  .segment,
+  .wake,
+  .now,
+  .legend li::before {
+    forced-color-adjust: none;
+  }
+
+  .segment.work,
+  .legend-work::before {
+    background: Highlight;
+  }
+
+  .segment.pause-lunch,
+  .legend-pause-lunch::before {
+    background: repeating-linear-gradient(135deg, LinkText 0 3px, Canvas 3px 6px);
+  }
+
+  .segment.pause-night,
+  .legend-pause-night::before {
+    background: repeating-linear-gradient(90deg, GrayText 0 2px, Canvas 2px 5px);
+    opacity: 1;
+  }
+
+  .segment.pause-evening,
+  .legend-pause-evening::before {
+    background: repeating-linear-gradient(0deg, CanvasText 0 2px, Canvas 2px 5px);
+    opacity: 1;
+  }
+
+  .segment.evening-use,
+  .legend-evening-use::before {
+    background: repeating-linear-gradient(45deg, Highlight 0 3px, Canvas 3px 6px);
+  }
+
+  .wake,
+  .legend li.legend-wake::before {
+    background: repeating-linear-gradient(0deg, CanvasText 0 3px, Canvas 3px 6px);
+  }
+
+  .now {
+    background: CanvasText;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+
+  .now-label {
+    forced-color-adjust: auto;
+    color: CanvasText;
+  }
+
+  .day-row[aria-current="date"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
