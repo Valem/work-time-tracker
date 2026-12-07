@@ -12,7 +12,7 @@ and the planned detail in the three concepts under [`features/`](features/), the
 | UC-001 | Person | Install with winget, open once, optionally adjust lunch window and break tiers | 001 |
 | UC-002 | Recorder | Record the person's use without any action, across restarts and standby | 001 |
 | UC-003 | Recorder | Rebuild days from Windows history on first start and after recording gaps | 001 |
-| UC-004 | Person | Read off a day or the week for the timesheet: seven timelines with each day's figures, stepped by keyboard | 001, extended in 003 |
+| UC-004 | Person | Read off a day or the week for the timesheet: seven timelines with each day's figures, stepped by keyboard | 001, 003 |
 | UC-005 | Person | Change the lunch window or the break tiers | 001 |
 | UC-006 | Person | Plan the year: drag, click, undo the last change, read the counts | 002 |
 | UC-007 | Person | Set up «Mein Jahr»: Pensum, free weekdays, yearly days, canton, granted optional public holidays | 002 |
@@ -40,7 +40,7 @@ flowchart LR
   end
   oh["openholidaysapi.org"]
   ms["Microsoft — the WebView2 runtime's own checks"]
-  gh["GitHub Releases and winget-pkgs"]
+  gh["GitHub Releases — winget package submitted per release"]
   person -->|reads days and weeks, plans the year| app
   windows -->|live signals and history| rec
   rec -->|facts, coverage| folder
@@ -49,7 +49,8 @@ flowchart LR
   app -->|one GET per canton and year| oh
   app -.->|runtime update, time, configuration| ms
   gh -->|installer| setup
-  setup -->|program, Run key, autostart| rec
+  setup -->|program, Run value, starts it| rec
+  setup -->|program, Start-menu shortcut| app
 ```
 
 Two programs run for the person. The **Recorder** starts at every sign-in from the per-user `Run` value, turns what
@@ -87,7 +88,7 @@ flowchart TB
   UI -.->|bridge messages| App
 ```
 
-Arrows are project references. `tests/Wtt.Architecture.Tests` enforces the view, each check first proven on a
+Solid arrows are project references; dashed ones the build step and the bridge. `tests/Wtt.Architecture.Tests` enforces the view, each check first proven on a
 violating sample: the allowed references per project (the Recorder never references `Wtt.PublicHolidays`, BridgeTypes
 only the App); Domain and Application use no namespace beyond a short allow-list — no files, streams, network,
 registry, interop, Windows, environment or machine clock — with Application admitting only `CancellationToken` and
@@ -167,8 +168,7 @@ classDiagram
   DayStatus "*" --> YearLedger : one year
 ```
 
-`FactKind`: Unlock, Lock, SignIn, SignOut, StandbyEnter, StandbyExit, Boot, Shutdown, LastInput, IdleTimeout.
-`FactSource`: Live, WinlogonHistory, SystemHistory. Shapes, value types and invariants: 001 concept §3 (facts to
+Fact kinds and sources: `Wtt.Domain/Facts`. Shapes, value types and invariants: 001 concept §3 (facts to
 weeks), 002 concept §3 (planning). A day's marks never change its times; the week's timelines are `Workday`'s own spans
 (003 concept §3).
 
@@ -239,8 +239,8 @@ sequenceDiagram
   U-->>P: today's card above seven timelines on one clock
 ```
 
-The UI asks and the host answers; it never pushes. Every screen asks again every 30 s while the window is visible and
-whenever it is shown or focused; `status.get` beside it says whether this session's Recorder holds its mutex and coverage
+The UI asks and the host answers; it never pushes. The week, the day, the planner and the status line ask again every
+30 s while the window is visible and whenever it is shown or focused; the settings ask once when opened. `status.get` says whether this session's Recorder holds its mutex and coverage
 reached within 2 min. The day view (`day.get`), the planner (`planner.*`) and the settings (`lunchRule.*`) follow the
 same path; a planner gesture goes to the domain and comes back with the request that reverses it (ADR-009).
 
@@ -262,8 +262,8 @@ sequenceDiagram
     N-->>P: exits without a window
   else lock taken
     N->>R: started if stopped
+    N->>F: wtt.db in the background — at this schema, else wait up to 30 s for a running Recorder, or migrate when none runs
     N->>F: window.json, read before the window first shows
-    N->>F: wtt.db at this schema, else wait up to 30 s for a running Recorder, or migrate when none runs
     N-->>P: window where it was left, page on today
   end
   P->>N: closes the window
@@ -308,16 +308,14 @@ host requests, through `Wtt.PublicHolidays`; failures write their reason, never 
 `{ id, type, payload }` → `{ id, result }` or `{ id, error: { code } }`. Defined once in `Wtt.App/Bridge`
 (`BridgeContract`: each type registered with its request record, result record and handler; one strict
 `JsonSerializerOptions`); `Wtt.BridgeTypes` writes `src/ui/src/bridge/contract.ts` from it at every build, so a renamed
-field or code fails the UI type check. Refusal codes: `malformed`, `unknownType`, `dateOutOfRange`, `notMonday`,
-`windowNotAfterStart`, `tooManyTiers`, `valueOutOfRange`, `notWholeMinutes`, `duplicateThreshold`, `invalidRule`,
-`dataFileUnreadable`, `failed`, `yearOutOfRange`, `dateNotInYear`, `notOptionalHoliday`, `noCanton`. Only messages
+field or code fails the UI type check. Refusal codes: `RefusalCode` in `Wtt.App/Bridge/BridgeContract.cs`. Only messages
 from the app's own origin are answered. Payload detail: 001 §5, 002 §5, 003 §5.
 
-### Ports (Application ↔ adapters)
+### Ports and service interfaces
 
 | Port | Implemented by | Used by |
 |------|----------------|---------|
-| `IFactJournal`, `ICoverageLog` | Infrastructure (SQLite) | Recorder writes; App and CLI read |
+| `IFactJournal`, `ICoverageLog` | Infrastructure (SQLite) | Recorder writes; wtt-cli writes facts to its own file (`weeks`, `import-xml`); App reads |
 | `IHistoryCursorStore` | Infrastructure (SQLite) | Recorder, CLI |
 | `ILunchRules`, `IPlanStore`, `IPublicHolidayStore` | Infrastructure (SQLite) | App, CLI |
 | `IHistorySource` | Infrastructure (`EventLogHistorySource`: live logs, or an event-XML file for `wtt-cli import-xml`) | Recorder, CLI |
@@ -325,7 +323,8 @@ from the app's own origin are answered. Payload detail: 001 §5, 002 §5, 003 §
 | `IErrorLog` | Infrastructure (`ErrorLog`) | all three hosts |
 | `IPublicHolidaySource` | `Wtt.PublicHolidays` (`OpenHolidaysSource`; a file source for `wtt-cli import-holidays`) | App, CLI |
 | `IPresenceBuilder`, `IWorkdayCalculator`, `IPlanRules` | Domain, pure | Application |
-| `IWorkTimeQueries`, `IHolidayPlanner`, `IPublicHolidayLoads`, `IHistoryCatchUp` | Application | hosts |
+| `IHistoryCatchUp` | Application (`HistoryCatchUp`), queued by the Recorder (`QueuedCatchUp`) | `LiveRecorder` |
+| `IWorkTimeQueries`, `IHolidayPlanner`, `IPublicHolidayLoads` | Application | App, wtt-cli |
 
 Signatures: 001 §5, 002 §5, 003 §5.
 
@@ -342,14 +341,14 @@ Signatures: 001 §5, 002 §5, 003 §5.
 
 ### Data kept, and where
 
-Everything lives in the person's non-roaming profile, readable by them only; nothing is pruned or sent (NFR-002).
+Everything lives in the person's non-roaming profile, readable by them only; no fact, setting or plan is ever pruned, and nothing is sent (NFR-001, NFR-002).
 
 | Item | Where | Written by | Removed |
 |------|-------|-----------|---------|
-| Facts, coverage, history cursor, install date | `wtt.db` (SQLite, WAL, schema 2) | Recorder (CLI on its own file) | at uninstall |
+| Facts, coverage, history cursor, install date | `wtt.db` (SQLite, WAL, schema 2) | Recorder (wtt-cli on its own file); the install date by whichever program creates the file | at uninstall |
 | Lunch rules, «Mein Jahr», bookings, ticks, layout, loaded public-holiday years | `wtt.db` | App | at uninstall |
 | Window bounds and maximized flag | `window.json` beside `wtt.db` | App, at close | at uninstall |
-| Errors only, each entry naming its program, capped at 1 MB | `errors.log` | App, Recorder | at uninstall |
+| Errors only, each entry naming its program, capped at 1 MB | `errors.log` | App, Recorder, wtt-cli | at uninstall |
 | WebView2 profile, its local crash dumps included | `WebView2\` | WebView2 runtime | at uninstall |
 | CLI's own data file | `wtt-cli.db` | wtt-cli | at uninstall |
 
@@ -364,8 +363,8 @@ both set by the installer and removed by the uninstaller. Named kernel objects i
 | Party | Who connects | When |
 |-------|-------------|------|
 | openholidaysapi.org | the App host only (and `wtt-cli holidays`, run by hand) | once per canton and year for last, this and next year when not stored; once per reload click; after a failure, at the next start or a need 1 h later |
-| Microsoft | the WebView2 runtime | its own update, time and configuration checks, carrying no data |
-| GitHub, winget | the person's winget or browser | install and upgrade; the app holds no update code |
+| Microsoft | the WebView2 runtime | its own update, time and configuration checks (NFR-001) |
+| GitHub Releases, winget | the person downloading `wtt-setup.exe`; winget for the package `Valem.WorkTimeTracker`, submitted from each release's manifest | install and upgrade; the app holds no update code |
 
 Nothing else may connect: the Recorder makes no connection, the page's Content-Security-Policy is `default-src 'self'`,
 navigation outside the virtual host `app.wtt.example` is cancelled, and network prediction is turned off in the
@@ -376,12 +375,12 @@ the `WEBVIEW2_*` environment overrides are off.
 
 | Step | What happens |
 |------|--------------|
-| Install | `winget install Valem.WorkTimeTracker`, or `wtt-setup.exe /VERYSILENT /CURRENTUSER`: no admin rights, `%LocalAppData%\Programs\WorkTimeTracker`, Start-menu shortcut, `Run` value, WER exclusions, Recorder started; an interactive install offers to open the app |
+| Install | `wtt-setup.exe` from the GitHub Release (`/VERYSILENT /CURRENTUSER`): no admin rights, `%LocalAppData%\Programs\WorkTimeTracker`, Start-menu shortcut, `Run` value, WER exclusions, Recorder started; an interactive install offers to open the app; the winget package `Valem.WorkTimeTracker` is submitted from each release's manifest |
 | Per-machine fallback | `/ALLUSERS` with admin rights: Program Files, `Run` value under HKLM (ADR-002) |
 | Upgrade | the installer stops this user's Recorder, replaces the program and its `wwwroot` whole, starts the new Recorder, which migrates the data file |
 | Uninstall | stops App and Recorder, removes the program, the `Run` value, the WER exclusions and the data folder |
 
-The installer is Inno Setup, self-contained `win-x64` publishes of App and Recorder, unsigned, Windows 11 x64 only.
+The installer is Inno Setup, self-contained `win-x64` publishes of App and Recorder, unsigned, Windows 11, x64 (Arm64 through emulation).
 
 ### Repository, pipeline and release
 
@@ -429,5 +428,5 @@ Before each tag, `tools/check-preconnect.ps1` runs by hand on a machine with the
 | ADR-010 | week answer carries picture | [003 concept §2](features/003-today-and-week/concept.md) |
 | ADR-011 | one window, `window.json` | [003 concept §2](features/003-today-and-week/concept.md) |
 
-Requirements in force: FR-001…FR-006 and NFR-001…NFR-005 (001), FR-007…FR-010, NFR-001 amended, NFR-005 extended,
-NFR-006, NFR-007 (002), FR-011…FR-015, NFR-005 extended (003).
+Requirements in force: FR-001…FR-015, NFR-001…NFR-007 — FR-001…006, NFR-002…004 in 001; FR-007…010, NFR-001 as
+amended, NFR-006, NFR-007 in 002; FR-011…015 in 003; NFR-005 in all three.
