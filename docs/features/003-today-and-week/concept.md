@@ -1,6 +1,6 @@
 # Today and Week — Technical Concept
 
-**Version:** v1.2.0 — approved 2026-12-07 · **Feature:** 003-today-and-week · **Brief:** [brief.md](brief.md) v1.1.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.4.2 · **Builds on:** [001 concept](../001-foundation/concept.md) v1.6.6, [002 concept](../002-holiday-planner/concept.md) v1.1.7
+**Version:** v1.2.1 (v1.2.0 approved 2026-12-07) · **Feature:** 003-today-and-week · **Brief:** [brief.md](brief.md) v1.1.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.4.2 · **Builds on:** [001 concept](../001-foundation/concept.md) v1.6.6, [002 concept](../002-holiday-planner/concept.md) v1.1.7
 
 ## 1. Executive Context
 
@@ -25,7 +25,7 @@
 | FR-012 | The week as seven timelines on one common clock — work, lunch pause, evening pause, the use after it — and beside each day start – end, the lunch pause from – to, the amount deducted, marked «Mindestpause» where the tier minimum is more than the real pause and without a span where there was no pause, and the total; the week total; a key under the week naming each kind; today marked and reading «läuft» in place of its end — once an evening pause has begun, its end like a finished day, the minutes after it still in the total; days ahead without times, pause, total or timeline, their marks kept; every figure as the week view shows it today; each row opens its day view as in 0.6.0 (outcomes 2, 3, 4; brief decisions 2, 3, 6–8; T1) | Day rows carry their place, segments and lunch; the answer carries one clock (ADR-010); the segments are `Workday`'s own spans, unchanged |
 | FR-013 | ← and → step to the previous and next week, «Diese Woche» returns to the current one; the shown week stays until the next arrives and the keyboard focus stays where it was (outcome 5) | A key handler on the week screen only; the answer hook keeps the last answer across a change of week; step controls stay focusable at the range's ends (`aria-disabled`) |
 | FR-014 | In a Windows contrast theme every kind in today's, the week's and the day view's timelines stays distinguishable from every other kind and from the empty track (outcome 6; T5) | `@media (forced-colors: active)`: per kind a system colour plus a pattern or edge, `forced-color-adjust: none` on the segments only, shared by every timeline; the normal light and dark looks unchanged |
-| FR-015 | One window: a second start brings the open window forward, restored if minimized, and restarts a stopped Recorder as every start does; the window reopens where and as large as it was left, maximized if it was; from start to the first paint it shows the page's background for Windows' light or dark app mode (outcome 7; T3) | An instance lock and signal per session and data folder; the placement in a small file beside the data file (ADR-011); the form's and web view's background set before first show |
+| FR-015 | One window: a second start brings the open window forward, restored if minimized, and restarts a stopped Recorder as every start does; the window reopens where and as large as it was left, maximized if it was; from start to the first paint it shows the page's background for Windows' light or dark app mode (outcome 7; T3) | An instance lock and signal per session and data folder; the placement in a small file beside the data file (ADR-011); before first show the form's and web view's background and text colour are the page's own for Windows' light or dark app mode, or the system's in a contrast theme — the page's colours repeated in the host (`WindowLook`, TD-4) |
 | FR-004 | (001, cited) Week and day view — the week extended by FR-012; the day view stays as it is | — |
 | FR-010 | (002, cited) The week's day marks — unchanged beside each day, on days ahead too (owner, brief decision 8) | — |
 | NFR-001 | (unchanged, 002 §1) No network connection but its exceptions; this feature adds none | — |
@@ -79,12 +79,12 @@ is a raised minimum. `day.get` already carries one day's segments; a week row ca
 one clock for everything drawn on the screen. The segments are `Workday`'s own — work spans, lunch pause, evening pause, evening use (001 §3) — in time order, `running` on today's
 span that reaches now; the night pause and Windows' own wakes stay the day view's. The clock runs 06:00–24:00, from the earlier whole hour where a segment on the screen or now lies
 before 06:00; «jetzt» is drawn at the running segment's end when one runs, else at now. One
-application query reads the clock once and derives week and today from that reading, so the card, today's row and «jetzt» agree to the minute. The UI maps a kind to its style, the basis
+application query reads the clock once and derives week — the asked Monday's, or without one the week holding today — and today from that reading, so the card, today's row and «jetzt» agree to the minute. The UI maps a kind to its style, the basis
 `tierMinimum` to «Mindestpause» and the place `today` to «läuft» until the row carries an evening pause, and shows only the marks of a row whose place is `ahead`.\
 **Rejected alternatives:** seven `day.get` per week — eight round trips per step, and the UI would decide which day is today · a separate `today.get` — a second clock reading, so the card
 and today's row could differ by a minute · the clock fitted in the UI — it would compute positions · 00:00–24:00 as in the day view — the work fills less than half of each row · a clock
 fitted to each week's earliest and latest minute — the axis would shift at every step.\
-**Consequences:** one answer per step and refresh, a few hundred bytes larger; `Wtt.BridgeTypes` declares the new fields, so a rename fails verify; `day.get`, `wtt-cli` and every
+**Consequences:** one answer per step and refresh — one week's answer is about 2.8 KB, against about 1 KB in 0.6.0; `Wtt.BridgeTypes` declares the new fields, so a rename fails verify; `day.get`, `wtt-cli` and every
 total are untouched. Named pause windows (an idea, not built) would cost more than a kind: a name on the segment, and the row's single lunch value becoming a list of deducted
 pauses — a change to this contract and to the row's pause cell; nothing is built for it now.
 
@@ -93,11 +93,16 @@ pauses — a change to this contract and to the row's pause cell; nothing is bui
 **Context:** Outcome 7. Only the Recorder holds a mutex; the App opens at a fixed 1100 × 720 with no saved bounds. The placement is a new local setting about the window, not about
 the person's time. The window needs it before it first shows, while the data file may still wait up to 30 s for a Recorder's migration or fail to open (001 §6).\
 **Decision:** At start, before launching the Recorder or opening the data file, the App takes a named lock for this session and data folder, named like the Recorder's mutex. When
-another App holds it, the new one allows that App to take the foreground, signals it through a named event of the same scope and waits up to 1 s for its acknowledgement: given, it
-exits without a window; not given, it waits for the lock and starts as the first. The holder, signalled, acknowledges, restores its window if minimized, activates it and ensures the
-Recorder runs (as every start does, 001 §6). At close the App writes the window's normal outer bounds in screen pixels and whether it is maximized to `window.json` in the data folder,
-then stops answering signals and releases the lock before it exits; it reads the file before the window first shows. A missing, unreadable or invalid file gives 001's client area of
-1100 × 720 centred on the primary screen; bounds that meet no attached screen's working area give the saved size on the primary screen, wholly visible.\
+another App holds it, the new one allows any process to take the foreground (`ASFW_ANY` — it does not know the holder's process), signals the holder through a named event of the same
+scope and waits up to 1 s for its acknowledgement; later starts at the same moment signal by turns, so each is acknowledged on its own. Acknowledged, it exits without a window. Not
+acknowledged — the holder is closing — it tries for the lock in rounds of 0.5 s and signals again after each, so a start that took the lock meanwhile answers; holding the lock, it
+starts as the first. After 10 s of rounds (the round under way finishes: about 12 s, up to about 22 s while other starts take their turns) it opens a lone window: no lock, never
+signalled, at 001's first size, neither reading nor writing `window.json`. The holder, signalled, acknowledges, restores its window as it was before it was minimized, activates it and
+ensures the Recorder runs (as every start does, 001 §6). At close the holder first stops answering signals, then writes the window's normal outer bounds in screen pixels and whether it
+is maximized to `window.json` in the data folder, then releases the lock — a start during the close waits for the lock and reads the placement just written. Where the lock's kernel
+objects cannot be opened (made by another program or with other rights), the App writes the reason to the error log and runs alone as a 0.6.0 window does — no hand-over, never
+signalled — keeping its placement. The file is read before the window first shows. A missing, unreadable or invalid file gives 001's client area of 1100 × 720 centred on the primary
+screen; bounds that overlap no attached screen's working area — one pixel of overlap counts as on screen — give the saved size, cut to the primary screen's working area, centred on it.\
 **Rejected alternatives:** `WindowsFormsApplicationBase.IsSingleInstance` (Microsoft.VisualBasic) — keyed on the program, not the data folder: a scratch `--data` run would bring the
 person's window forward instead of opening its own, and its named pipe would join what the lockdown review covers · the registry under HKCU — outlives uninstall unless the installer
 learns it, and is one per user, not per data folder · the data file's `meta` table — needs the file open before the window shows, and puts window chrome into the person's time
@@ -186,7 +191,8 @@ Windows or I/O reference.
 
 ### Solution Structure
 
-002's tree, unchanged in shape. The week-and-today query joins `Wtt.Application/Queries`; the week answer's views, the instance lock and the placement join `Wtt.App`; the week screen,
+002's tree, unchanged in shape. The week-and-today query joins `Wtt.Application/Queries`; the week answer's views, the instance lock, the placement and the window's first colours join `Wtt.App`;
+`Wtt.Infrastructure`'s `DataFolder` names the lock and the file; the week screen,
 today card, answer hook, step keys, contrast styles and the new texts with their probe join `src/ui`. The data folder holds `wtt.db`, the error log, the WebView2 profile and now `window.json`.
 
 ## 4. Behavioral Specification
@@ -228,14 +234,17 @@ sequenceDiagram
   participant F as Data folder
   P->>N: starts the app (Start menu)
   N->>N: instance lock for this session and data folder — already held
-  N->>O: may take the foreground · signal «come forward»
-  O-->>N: acknowledged (none within 1 s → N waits for the lock and starts as the first)
+  N->>O: any process may take the foreground · signal «come forward»
+  O-->>N: acknowledged within 1 s
+  Note over N: none → lock tried in 0.5 s rounds, signalled again after each · lock taken → starts as the first · none after 10 s of rounds → a lone window (ADR-011)
   N-->>P: exits: no window, no data file opened
-  O-->>P: window restored if minimized, activated; a stopped Recorder started again
+  O-->>P: window restored as before it was minimized, activated; a stopped Recorder started again
   P->>O: moves, resizes or maximizes, then closes the window
-  O->>F: window.json — normal bounds, maximized; then the lock released, no more signals answered
+  O->>O: stops answering signals
+  O->>F: window.json — normal bounds, maximized
+  O->>O: lock released — a start meanwhile waited for it and reads this window.json
   P->>N: starts the app the next morning
-  N->>F: window.json (missing, unreadable or off every screen → 001's size, on the primary screen)
+  N->>F: window.json (missing or unreadable → 001's size · off every screen → its size · both centred on the primary screen)
   N-->>P: the window where and as large as it was left
 ```
 
@@ -244,7 +253,7 @@ sequenceDiagram
 ### Bridge messages (UI ↔ App host, ADR-006, ADR-010)
 
 ```text
-week.get   { monday? }   (changed) → as 002, and:
+week.get   { monday? }   (changed; without monday the week holding today) → as 002, and:
   clock      { from, to }                      minutes; 06:00–24:00, from the earlier whole hour where a segment on the screen or now lies before 06:00
   today      { row, now }                      today's day row (as below) and now as 001's ClockReading — always, whatever week is shown
   each day row also:
@@ -265,13 +274,16 @@ week.get   { monday? }   (changed) → as 002, and:
 - **Keys and focus:** on the week screen only, ← and → ask for the previous and next week the answer names and do nothing where it names none; the planner keeps its own arrow keys (002 H20).
   A change of week keeps the shown answer until the new one arrives — «Wird geladen …» shows only where there is none yet — and moves no focus.
 - **Refresh:** as 001 — every 30 s while visible, and when shown again or focused.
+- **Layout:** the week screen follows its own width (container queries). From 60.75rem the figures stand beside each timeline in columns, a long mark wrapping in the 10.25rem
+  marks column; narrower, each day's figures go under its timeline; below 34rem the day's name stands above it; below 40rem the week's heading takes a line of its own. Hour labels
+  thin to every third, sixth, then twelfth hour as the timeline narrows, by rules keyed on the clock's start — one per whole hour from 00:00 to 06:00, the starts the host sends.
 
 ### Service Interfaces
 
 ```csharp
 public sealed record WeekAt(WorkWeek Week, Workday Today, DateTimeOffset Now);   // presence read up to Now once; Today taken from Week when it lies inside
-public interface IWorkTimeQueries { Task<WeekAt> GetWeekAtAsync(DateOnly monday); /* 001's GetWeekAsync, GetDayAsync, GetRecordingStatusAsync unchanged */ }
-internal interface IAppInstance : IDisposable { bool IsFirst { get; } bool HandOver(); event Action ComeForward; void Release(); }   // per session and data folder; HandOver lets the holder take the foreground, signals it, true once acknowledged within 1 s; Release at close, after window.json
+public interface IWorkTimeQueries { Task<WeekAt> GetWeekAtAsync(DateOnly? monday); /* without a Monday the week holding today; 001's GetWeekAsync, GetDayAsync, GetRecordingStatusAsync unchanged */ }
+internal interface IAppInstance : IDisposable { bool IsFirst { get; } bool HandOver(); event Action? ComeForward; void StopAnswering(); void Release(); }   // per session and data folder; HandOver lets any process take the foreground and signals the holder: true once acknowledged within 1 s, false once this start holds the lock or its wait ended (a lone window); at close StopAnswering before window.json, Release after it
 internal interface IWindowPlacements { WindowPlacement? Read(); void Save(WindowPlacement placement); }   // window.json in the data folder; unreadable → null, the reason to the error log
 internal sealed record WindowPlacement(Rectangle Normal, bool Maximized);   // the window's outer bounds in screen pixels
 ```
@@ -305,7 +317,7 @@ pause 10:00–12:30 starts before the lunch window and lasts over 2 h, so BR-012
 |---|---------|--------|
 | 1, 2, 11 | Repository, CI/CD, tests | No new project or package; verify unchanged but one locale probe; ACs by the QA live check. Phase-2 — release on tag (ADR-005) |
 | 3–5, 8, 13 | IaC, identity, auth, config, cutover | Out of scope — no cloud, account or secret; the placement file holds window bounds only, nothing about the person's time |
-| 6, 7, 12 | Health, observability, operations | Phase-2 — an unreadable placement file or a failed hand-over writes its reason to the errors-only log, and the App opens as on a fresh folder |
+| 6, 7, 12 | Health, observability, operations | Phase-2 — an unreadable placement file or a failed hand-over writes its reason to the errors-only log, and the App opens as on a fresh folder; a lock that cannot be opened writes its reason, and the App runs alone (ADR-011) |
 | 9, 10 | Data, integration | No schema step (ADR-004); `window.json` beside the data file, removed at uninstall — Phase-2 (ADR-011). Between two App processes of one session only named kernel objects |
 | 14 | Network silence | Phase-2 — 1 h probe on the installed release (NFR-001) |
 | 16 | Accessibility | Phase-1 — arrow keys with focus kept, today marked for screen readers, contrast themes (FR-013, FR-014) |
@@ -369,7 +381,7 @@ unchanged — outcome 7 and the brief's «same data file».\
 | AC | Criteria | Traces To |
 |----|----------|-----------|
 | AC-2.1 | With the App open on a data folder, minimized or behind another window, a second `wtt --data <same folder>` — and, installed, the Start-menu shortcut — shows the open window restored and in the foreground within 2 s; 5 s later one App process runs for that folder and no second window was shown; a Recorder ended before that second start runs again within 60 s; a start within 1 s of closing the window opens a window; `wtt --data <another folder>` opens a window of its own | FR-015, UC-011 |
-| AC-2.2 | Moved to left 200, top 150 and sized 1300 × 800 (outer bounds, `GetWindowRect`), closed and started again: the same rectangle. Closed maximized: reopens maximized on that screen, and restoring gives the last normal rectangle. Closed while minimized: reopens at the last normal rectangle. A `window.json` naming a rectangle on no attached screen: opens at that size wholly on the primary screen; one holding no valid placement, or none at all: client area 1100 × 720, centred, as 0.6.0. In Windows' dark app mode a 60 fps screen recording of a start shows no white frame in the window before the page paints | FR-015, UC-011 |
+| AC-2.2 | Moved to left 200, top 150 and sized 1300 × 800 (outer bounds, `GetWindowRect`), closed and started again: the same rectangle. Closed maximized: reopens maximized on that screen, and restoring gives the last normal rectangle. Minimized from the normal state and closed: reopens at the last normal rectangle; maximized, minimized and closed: reopens maximized, as Windows restores such a window. A `window.json` naming a rectangle on no attached screen: opens at that size wholly on the primary screen; one holding no valid placement, or none at all: client area 1100 × 720, centred, as 0.6.0. In Windows' dark app mode a 60 fps screen recording of a start shows no white frame in the window before the page paints | FR-015, UC-011 |
 | AC-2.3 | On a display at 150 % scaling, AC-2.2's first three cases give the same rectangles; the owner looks once and confirms the window reopens where and as large as it was left | FR-015, UC-011 |
 | AC-2.4 | After a day of use the data file's schema version is unchanged and the placement is only in `window.json`; the 0.6.0 build opens the file and shows every week as this build does; uninstalling removes `window.json` with the data folder | FR-012, FR-015, UC-004 |
 | AC-2.5 | On the installed release, 1 h awake with today and the week shown, refreshed, stepped through and a second start made: no outbound connection from the app's process tree but NFR-001's exceptions | FR-011, FR-015, UC-011 |
