@@ -12,9 +12,12 @@ will see. The screenshots show invented data.
 
 ![Week view: Monday to Sunday with each day's start and end, break and total, the week total, and a holiday on Friday](docs/images/week.png)
 
-The app opens on the current week («Woche»). Each day from Monday to Sunday shows when work started and ended,
-the break deducted («Pause») and the total; below them is the week total («Wochentotal»). The arrows step back
-through earlier weeks.
+The app opens on today («Heute»): the total so far, when you started, the pause deducted so far and a timeline
+up to «jetzt», kept current by itself. Below it is the current week («Woche»): each day from Monday to Sunday as a
+timeline on one common clock, and beside it when work started and ended, the lunch pause from – to, the amount
+deducted — «Mindestpause» where the minimum break was more than your real pause — and the total; below them is the
+week total («Wochentotal»). Today reads «läuft» until a long evening pause ends the day. The arrows, or ← and → on
+the keyboard, step through earlier weeks; «Diese Woche» returns to the current one.
 
 - **The days before you installed are already there.** The app reads your laptop's own sign-in, lock and sleep
   history, as far back as Windows keeps it: typically weeks to months, depending on the laptop.
