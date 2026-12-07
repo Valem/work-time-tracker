@@ -288,7 +288,7 @@ main[data-screen="week"] {
 }
 
 .week-screen {
-  --week-columns: 7rem minmax(12rem, 1fr) 7.5rem 14rem 3.5rem 8rem;
+  --week-columns: 7rem minmax(12rem, 1fr) 7.5rem 14rem 3.5rem 10.25rem;
   --week-gap: 0.85rem;
   container: week-screen / inline-size;
   display: grid;
@@ -377,9 +377,9 @@ main[data-screen="week"] {
 
 .day-mark {
   padding: 0.05rem 0.5rem;
-  border-radius: 999px;
+  border-radius: 0.75rem;
   font-size: 0.8rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .day-mark[data-kind="holiday"] {
@@ -539,48 +539,109 @@ main[data-screen="week"] {
   container: hours / inline-size;
 }
 
-/* A label needs about 2.8rem from its neighbour's mark, an edge label sitting beside its mark rather than over it: where
-   the clock's marks come closer, only every sixth hour keeps its label. */
+/* Hour labels: every label is as wide as «24:00» (tabular figures at 0.75rem, about 1.8rem); an edge label sits beside its
+   mark, the others are centred on theirs. Two neighbours keep a clear gap of at least 0.5rem while the hours between them
+   take 3.2rem or more: so every third hour keeps its label while three hours take 3.2rem, every sixth while six hours do,
+   and 00:00, 12:00 and 24:00 below that. N hours take (width × N × 60 / the clock's minutes), and the clock runs from its
+   start (data-from) to 24:00, so each start has its own thresholds: its minutes / (N × 60) × 3.2rem. */
 
-@container hours (width < 22.4rem) {
-  .week-screen .hours[data-marks="9"] span[data-minor] {
+@container hours (width < calc(1440 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="0"] span[data-every="3"] {
     display: none;
   }
 }
 
-@container hours (width < 19.6rem) {
-  .week-screen .hours[data-marks="8"] span[data-minor] {
+@container hours (width < calc(1380 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="60"] span[data-every="3"] {
     display: none;
   }
 }
 
-@container hours (width < 16.8rem) {
-  .week-screen .hours[data-marks="7"] span[data-minor] {
+@container hours (width < calc(1320 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="120"] span[data-every="3"] {
     display: none;
   }
 }
 
-@container hours (width < 14rem) {
-  .week-screen .hours[data-marks="6"] span[data-minor] {
+@container hours (width < calc(1260 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="180"] span[data-every="3"] {
     display: none;
   }
 }
 
-@container hours (width < 11.2rem) {
-  .week-screen .hours[data-marks="5"] span[data-minor] {
+@container hours (width < calc(1200 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="240"] span[data-every="3"] {
     display: none;
   }
 }
 
-@container hours (width < 8.4rem) {
-  .week-screen .hours[data-marks="4"] span[data-minor] {
+@container hours (width < calc(1140 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="300"] span[data-every="3"] {
     display: none;
   }
 }
+
+@container hours (width < calc(1080 / 180 * 3.2rem)) {
+  .week-screen .hours[data-from="360"] span[data-every="3"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1440 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="0"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1380 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="60"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1320 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="120"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1260 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="180"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1200 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="240"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1140 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="300"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+@container hours (width < calc(1080 / 360 * 3.2rem)) {
+  .week-screen .hours[data-from="360"] span[data-every="6"] {
+    display: none;
+  }
+}
+
+/* The layout steps follow from the columns: a change to --week-columns, --week-gap or the rows' padding moves them.
+   - 60.75rem: the wide layout's six columns at their least (7 + 12 + 7.5 + 14 + 3.5 + 10.25 = 54.25rem), five gaps of
+     0.85rem and each row's 1rem padding and 1px border on both sides (60.63rem). The marks column holds the national
+     holidays' marks on one line («Feiertag · Nationalfeiertag»); a longer mark wraps within it.
+   - 34rem: the mid layout keeps 7rem for the day's name, 3.5rem for the total, two gaps and the row's padding and border
+     (about 14.3rem) beside the timeline; narrower, its timeline would fall below the 19.2rem an 06:00 clock needs for its
+     three-hour labels, so the day's name moves above it.
+   - 40rem: the week's head on one line — two 2.25rem steps, the longest heading («Woche 53 · Mo 28.12.2026 –
+     So 03.01.2027»), «Diese Woche» and three 0.75rem gaps; narrower, the heading takes a line of its own. */
 
 /* Below the width the six columns need, each day's figures go under its timeline; every timeline keeps one column. */
 
-@container week-screen (width < 58.5rem) {
+@container week-screen (width < 60.75rem) {
   .today-card,
   .week {
     --week-columns: 7rem minmax(0, 1fr) 3.5rem;
@@ -679,6 +740,10 @@ main[data-screen="week"] {
   .day-row .facts {
     grid-column: 1 / -1;
     grid-row: 3;
+  }
+
+  .day-row .pause {
+    flex-wrap: wrap;
   }
 
   .day-row .mark {

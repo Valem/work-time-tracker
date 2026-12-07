@@ -7,21 +7,21 @@ import { Pending } from './Notice';
 
 interface HourMark {
   readonly at: number;
-  /** A mark a narrow timeline leaves out, so the labels never collide. */
-  readonly minor?: true;
+  /** The labels a narrowing timeline keeps: every third hour's, then every sixth's, then every twelfth's. */
+  readonly every: 3 | 6 | 12;
 }
 
-/** Where hour marks may sit, in minutes after midnight; those on the clock are shown. */
+/** Where hour marks may sit, in minutes after midnight; those on the clock are shown. The clock always ends at 24:00. */
 const HourMarks: readonly HourMark[] = [
-  { at: 0 },
-  { at: 180, minor: true },
-  { at: 360 },
-  { at: 540, minor: true },
-  { at: 720 },
-  { at: 900, minor: true },
-  { at: 1080 },
-  { at: 1260, minor: true },
-  { at: 1440 },
+  { at: 0, every: 12 },
+  { at: 180, every: 3 },
+  { at: 360, every: 6 },
+  { at: 540, every: 3 },
+  { at: 720, every: 12 },
+  { at: 900, every: 3 },
+  { at: 1080, every: 6 },
+  { at: 1260, every: 3 },
+  { at: 1440, every: 12 },
 ];
 
 /** The kinds in the order their keys name them. */
@@ -371,12 +371,12 @@ function Hours({ clock }: { clock: Clock }) {
   const { formats } = useWords();
   const shown = HourMarks.filter(({ at }) => at >= clock.from && at <= clock.to);
   return (
-    <span class="hours clocked" data-marks={shown.length} aria-hidden="true">
-      {shown.map(({ at, minor }) => (
+    <span class="hours clocked" data-from={clock.from} aria-hidden="true">
+      {shown.map(({ at, every }) => (
         <span
           key={at}
           data-edge={at === clock.from ? 'from' : at === clock.to ? 'to' : undefined}
-          data-minor={minor}
+          data-every={every}
           style={{ '--at': String(at) }}
         >
           {formats.time(at)}
