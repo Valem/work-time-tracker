@@ -5,8 +5,24 @@ import { useAnswer } from '../bridge/useAnswer';
 import { useWords, type Words } from '../locale/context';
 import { Pending } from './Notice';
 
+interface HourMark {
+  readonly at: number;
+  /** A mark a narrow timeline leaves out, so the labels never collide. */
+  readonly minor?: true;
+}
+
 /** Where hour marks may sit, in minutes after midnight; those on the clock are shown. */
-const HourMarks = [0, 180, 360, 540, 720, 900, 1080, 1260, 1440] as const;
+const HourMarks: readonly HourMark[] = [
+  { at: 0 },
+  { at: 180, minor: true },
+  { at: 360 },
+  { at: 540, minor: true },
+  { at: 720 },
+  { at: 900, minor: true },
+  { at: 1080 },
+  { at: 1260, minor: true },
+  { at: 1440 },
+];
 
 /** The kinds in the order their keys name them. */
 const KindOrder: readonly SegmentKind[] = ['work', 'lunch', 'eveningPause', 'eveningUse'];
@@ -280,8 +296,10 @@ function WeekRow({ row, onOpen }: { row: DayRow; onOpen: () => void }) {
     >
       <span class="cell day-label">{label}</span>
       <span class="cell line">{!ahead && <Track row={row} />}</span>
-      <span class="cell span">{ahead ? '' : rowSpan(row, words)}</span>
-      <span class="cell pause">{ahead ? '' : <LunchCell row={row} />}</span>
+      <span class="facts">
+        <span class="cell span">{ahead ? '' : rowSpan(row, words)}</span>
+        <span class="cell pause">{ahead ? '' : <LunchCell row={row} />}</span>
+      </span>
       <span class="cell total">{ahead ? '' : formats.duration(row.total)}</span>
       <span class="cell mark">
         {row.marks.map((mark) => (
@@ -351,15 +369,17 @@ function Track({ row, big = false }: { row: DayRow; big?: boolean }) {
 
 function Hours({ clock }: { clock: Clock }) {
   const { formats } = useWords();
+  const shown = HourMarks.filter(({ at }) => at >= clock.from && at <= clock.to);
   return (
-    <span class="hours clocked" aria-hidden="true">
-      {HourMarks.filter((mark) => mark >= clock.from && mark <= clock.to).map((mark) => (
+    <span class="hours clocked" data-marks={shown.length} aria-hidden="true">
+      {shown.map(({ at, minor }) => (
         <span
-          key={mark}
-          data-edge={mark === clock.from ? 'from' : mark === clock.to ? 'to' : undefined}
-          style={{ '--at': String(mark) }}
+          key={at}
+          data-edge={at === clock.from ? 'from' : at === clock.to ? 'to' : undefined}
+          data-minor={minor}
+          style={{ '--at': String(at) }}
         >
-          {formats.time(mark)}
+          {formats.time(at)}
         </span>
       ))}
     </span>

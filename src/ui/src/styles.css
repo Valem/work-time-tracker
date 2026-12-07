@@ -290,9 +290,9 @@ main[data-screen="week"] {
 .week-screen {
   --week-columns: 7rem minmax(12rem, 1fr) 7.5rem 14rem 3.5rem 8rem;
   --week-gap: 0.85rem;
+  container: week-screen / inline-size;
   display: grid;
   gap: 1.25rem;
-  min-width: 56rem;
 }
 
 .week-screen .clock-row,
@@ -311,6 +311,10 @@ main[data-screen="week"] {
   background: transparent;
   text-align: left;
   font-variant-numeric: tabular-nums;
+}
+
+.day-row .facts {
+  display: contents;
 }
 
 .day-row:hover {
@@ -529,6 +533,178 @@ main[data-screen="week"] {
 
 .week-screen .hours.clocked span[data-edge="to"] {
   transform: translateX(-100%);
+}
+
+.week-screen .hours.clocked {
+  container: hours / inline-size;
+}
+
+/* A label needs about 2.8rem from its neighbour's mark, an edge label sitting beside its mark rather than over it: where
+   the clock's marks come closer, only every sixth hour keeps its label. */
+
+@container hours (width < 22.4rem) {
+  .week-screen .hours[data-marks="9"] span[data-minor] {
+    display: none;
+  }
+}
+
+@container hours (width < 19.6rem) {
+  .week-screen .hours[data-marks="8"] span[data-minor] {
+    display: none;
+  }
+}
+
+@container hours (width < 16.8rem) {
+  .week-screen .hours[data-marks="7"] span[data-minor] {
+    display: none;
+  }
+}
+
+@container hours (width < 14rem) {
+  .week-screen .hours[data-marks="6"] span[data-minor] {
+    display: none;
+  }
+}
+
+@container hours (width < 11.2rem) {
+  .week-screen .hours[data-marks="5"] span[data-minor] {
+    display: none;
+  }
+}
+
+@container hours (width < 8.4rem) {
+  .week-screen .hours[data-marks="4"] span[data-minor] {
+    display: none;
+  }
+}
+
+/* Below the width the six columns need, each day's figures go under its timeline; every timeline keeps one column. */
+
+@container week-screen (width < 58.5rem) {
+  .today-card,
+  .week {
+    --week-columns: 7rem minmax(0, 1fr) 3.5rem;
+  }
+
+  .week-screen .clock-row,
+  .day-row {
+    row-gap: 0.3rem;
+  }
+
+  .today-label {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .today-figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 1rem;
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  .today-facts {
+    margin: 0;
+  }
+
+  .today-line {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .day-row .day-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .day-row .line {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .day-row .total {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .day-row .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 1rem;
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .day-row .mark {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+}
+
+/* Narrower still, the day's name stands above its timeline and every timeline spans the full width. */
+
+@container week-screen (width < 34rem) {
+  .today-card,
+  .week {
+    --week-columns: minmax(0, 1fr) auto;
+  }
+
+  .today-label {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .today-figures {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .today-line {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .day-row .line {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .day-row .total {
+    grid-column: 2;
+  }
+
+  .day-row .facts {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .day-row .mark {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .week-axis > span:first-child {
+    display: none;
+  }
+
+  .week-axis .hours {
+    grid-column: 1 / -1;
+  }
+}
+
+@container week-screen (width < 40rem) {
+  .week-head {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .week-head h1 {
+    flex-basis: 100%;
+    order: -1;
+  }
 }
 
 /* Day */
@@ -1504,6 +1680,11 @@ select {
   .now {
     background: CanvasText;
     box-shadow: 0 0 0 1px Canvas;
+  }
+
+  .now-label {
+    forced-color-adjust: auto;
+    color: CanvasText;
   }
 
   .day-row[aria-current="date"] {
