@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Wtt.Infrastructure;
 using Wtt.Infrastructure.Diagnostics;
@@ -12,12 +13,22 @@ internal interface IAppInstance : IDisposable
 
     /// <summary>
     /// Lets the holder take the foreground and signals it to come forward: true once it acknowledged within 1 s. Not
-    /// acknowledged, this process waits for the lock to start as the first.
+    /// acknowledged, this process tries for the lock and signals again by turns — whichever start took the lock answers —
+    /// and starts as the first once it holds the lock.
     /// </summary>
     bool HandOver();
 
-    /// <summary>A later start asked the holder's window to come forward; raised off the window's thread.</summary>
+    /// <summary>
+    /// A later start asked the holder's window to come forward; raised off the window's thread. A handler must not wait
+    /// for the window's thread: closing waits for the signals' thread to end.
+    /// </summary>
     event Action? ComeForward;
+
+    /// <summary>
+    /// At close, before the placement is written: no more signals answered, so a later start waits for the lock and reads
+    /// the placement written after this.
+    /// </summary>
+    void StopAnswering();
 
     /// <summary>At close, after the placement is written: no more signals answered, the lock released.</summary>
     void Release();
@@ -36,6 +47,9 @@ internal sealed class AppInstance : IAppInstance
 
     /// <summary>A holder that stopped answering is closing: it writes its placement and releases the lock.</summary>
     private static readonly TimeSpan ClosingHolderLeavesWithin = TimeSpan.FromSeconds(10);
+
+    /// <summary>Between attempts a start signals again, so another start that took the lock meanwhile can answer.</summary>
+    private static readonly TimeSpan LockAttemptWithin = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Two later starts at once take turns, so each is acknowledged on its own.</summary>
     private static readonly TimeSpan TurnWithin = TimeSpan.FromSeconds(5);
@@ -91,7 +105,7 @@ internal sealed class AppInstance : IAppInstance
         {
             return new AppInstance(data, log);
         }
-        catch (Exception failure) when (failure is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException)
+        catch (Exception failure) when (CannotOpen(failure))
         {
             log.Write("The window's instance lock could not be taken; this window opens on its own", failure);
             return new LoneInstance();
@@ -106,29 +120,42 @@ internal sealed class AppInstance : IAppInstance
         }
 
         AllowSetForegroundWindow(AnyProcess);
-        if (SignalHolder())
+        using var turn = OpenTurn();
+        if (SignalHolder(turn))
         {
             return true;
         }
 
         log.Write($"The open window on this data folder did not answer within {AcknowledgedWithin.TotalSeconds:0} s; waiting for it to close");
-        if (TakeLock(ClosingHolderLeavesWithin))
+        var waited = Stopwatch.StartNew();
+        while (waited.Elapsed < ClosingHolderLeavesWithin)
         {
-            BecomeFirst();
-        }
-        else
-        {
-            log.Write($"The open window on this data folder kept its lock for {ClosingHolderLeavesWithin.TotalSeconds:0} s; opening a window of its own");
+            if (TakeLock(LockAttemptWithin))
+            {
+                BecomeFirst();
+                return false;
+            }
+
+            if (SignalHolder(turn))
+            {
+                return true;
+            }
         }
 
+        log.Write($"The open window on this data folder kept its lock for {ClosingHolderLeavesWithin.TotalSeconds:0} s; opening a window of its own");
         return false;
     }
 
-    public void Release()
+    public void StopAnswering()
     {
         stopAnswering.Set();
         listener?.Join();
         listener = null;
+    }
+
+    public void Release()
+    {
+        StopAnswering();
         if (IsFirst)
         {
             instance.ReleaseMutex();
@@ -145,10 +172,23 @@ internal sealed class AppInstance : IAppInstance
         stopAnswering.Dispose();
     }
 
-    private bool SignalHolder()
+    /// <summary>Without its turn object a start signals as it comes, as the only one would.</summary>
+    private Mutex? OpenTurn()
     {
-        using var turn = new Mutex(initiallyOwned: false, turnName);
-        var myTurn = TakeTurn(turn);
+        try
+        {
+            return new Mutex(initiallyOwned: false, turnName);
+        }
+        catch (Exception failure) when (CannotOpen(failure))
+        {
+            log.Write("The hand-over's turn could not be taken; signalling the open window without it", failure);
+            return null;
+        }
+    }
+
+    private bool SignalHolder(Mutex? turn)
+    {
+        var myTurn = turn is not null && TakeTurn(turn);
         try
         {
             acknowledged.Reset();
@@ -165,10 +205,14 @@ internal sealed class AppInstance : IAppInstance
         {
             if (myTurn)
             {
-                turn.ReleaseMutex();
+                turn?.ReleaseMutex();
             }
         }
     }
+
+    /// <summary>A named object made by another program or with other rights, or by that name of another kind.</summary>
+    private static bool CannotOpen(Exception failure) =>
+        failure is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException;
 
     private static bool TakeTurn(Mutex turn)
     {
@@ -237,6 +281,10 @@ internal sealed class LoneInstance : IAppInstance
     public bool IsFirst => true;
 
     public bool HandOver() => false;
+
+    public void StopAnswering()
+    {
+    }
 
     public void Release()
     {

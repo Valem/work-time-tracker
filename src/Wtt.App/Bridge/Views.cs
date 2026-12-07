@@ -9,7 +9,11 @@ namespace Wtt.App.Bridge;
 /// <summary>What the domain derived, as the bridge carries it: every number is the domain's, only re-expressed in minutes.</summary>
 internal static class Views
 {
-    /// <summary>Where the screen's clock begins unless something it draws lies earlier.</summary>
+    /// <summary>
+    /// Where the screen's clock begins unless something it draws lies earlier. The week screen's hour-label thinning
+    /// (styles.css) has one rule per possible start — a whole hour from 00:00 to 06:00 — so a later or uneven start needs
+    /// rules of its own there.
+    /// </summary>
     private const int ClockStart = 6 * 60;
 
     private const int MinutesPerHour = 60;

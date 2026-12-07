@@ -543,7 +543,9 @@ main[data-screen="week"] {
    mark, the others are centred on theirs. Two neighbours keep a clear gap of at least 0.5rem while the hours between them
    take 3.2rem or more: so every third hour keeps its label while three hours take 3.2rem, every sixth while six hours do,
    and 00:00, 12:00 and 24:00 below that. N hours take (width × N × 60 / the clock's minutes), and the clock runs from its
-   start (data-from) to 24:00, so each start has its own thresholds: its minutes / (N × 60) × 3.2rem. */
+   start (data-from) to 24:00, so each start has its own thresholds: its minutes / (N × 60) × 3.2rem. The rules below cover
+   the starts the host can send while its clock begins at 06:00 or the earlier whole hour (ClockStart in Views.cs); a later
+   or uneven start keeps every label until rules for it are added. */
 
 @container hours (width < calc(1440 / 180 * 3.2rem)) {
   .week-screen .hours[data-from="0"] span[data-every="3"] {

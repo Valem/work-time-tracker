@@ -49,6 +49,7 @@ internal static class Program
         };
         window.FormClosed += (_, _) =>
         {
+            instance.StopAnswering();
             if (instance.IsFirst)
             {
                 placements.Save(window.Placement);
