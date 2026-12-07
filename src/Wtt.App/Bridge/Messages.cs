@@ -15,11 +15,60 @@ public sealed record DaySpan(int Start, int End, int Minutes);
 /// <summary>Without a Monday, the current week.</summary>
 public sealed record WeekRequest(string? Monday = null);
 
-/// <summary>A week from Monday to Sunday; previous and next are null at the oldest kept fact's week and at the current week.</summary>
-public sealed record WeekView(IsoWeek Week, CalendarDay? Previous, CalendarDay? Next, IReadOnlyList<DayRow> Days, int Total);
+/// <summary>
+/// A week from Monday to Sunday; previous and next are null at the oldest kept fact's week and at the current week. Today
+/// is always there, whatever week is shown, and the clock holds everything the screen draws: every row's segments and now.
+/// </summary>
+public sealed record WeekView(
+    IsoWeek Week,
+    CalendarDay? Previous,
+    CalendarDay? Next,
+    IReadOnlyList<DayRow> Days,
+    int Total,
+    TodayView Today,
+    Clock Clock);
 
-/// <summary>One day of the week; start and end are null on a day without use. Its marks say what counts on it beside its times.</summary>
-public sealed record DayRow(CalendarDay Day, int? Start, int? End, int Break, int Total, bool Rebuilt, IReadOnlyList<DayMark> Marks);
+/// <summary>Today's row and now, from the same reading of the clock as the week.</summary>
+public sealed record TodayView(DayRow Row, ClockReading Now);
+
+/// <summary>Where the timelines of the screen begin and end, in minutes after midnight: 06:00 or the earlier whole hour, to 24:00.</summary>
+public sealed record Clock(int From, int To);
+
+/// <summary>
+/// One day of the week; start and end are null on a day without use. Its marks say what counts on it beside its times; its
+/// place says whether it lies before, on or after today; its segments are its timeline in time order.
+/// </summary>
+public sealed record DayRow(
+    CalendarDay Day,
+    int? Start,
+    int? End,
+    int Break,
+    int Total,
+    bool Rebuilt,
+    IReadOnlyList<DayMark> Marks,
+    Place Place,
+    IReadOnlyList<Segment> Segments,
+    LunchView Lunch);
+
+/// <summary>Where a day lies from today, by the laptop's date at the reading.</summary>
+public enum Place
+{
+    Past,
+    Today,
+    Ahead,
+}
+
+/// <summary>What a stretch of a day's timeline is: work, the lunch pause, the evening pause or the use after it.</summary>
+public enum SegmentKind
+{
+    Work,
+    Lunch,
+    EveningPause,
+    EveningUse,
+}
+
+/// <summary>A stretch of a day's timeline in minutes after its midnight; running on today's stretch that reaches now.</summary>
+public sealed record Segment(SegmentKind Kind, int Start, int End, bool Running);
 
 /// <summary>What counts on a day: a holiday or half a one booked, a public holiday or half a one, or a free day.</summary>
 public enum MarkKind

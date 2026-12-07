@@ -15,23 +15,34 @@ internal sealed class BridgeHandlers(Task<AppServices> services, Func<bool> reco
 {
     public PlannerHandlers Planner { get; } = new(services, clock);
 
-    /// <summary>The week's days with their times and, beside them, the marks of what counts on each; showing it needs its public holidays.</summary>
+    /// <summary>
+    /// The week's days with their times, timelines and, beside them, the marks of what counts on each; showing it needs its
+    /// public holidays. Week, today, places and the clock all come from one reading of the clock.
+    /// </summary>
     public async Task<WeekView> WeekAsync(WeekRequest request)
     {
-        var current = WorkWeek.MondayOf(Today());
-        var monday = request.Monday is null ? current : Monday(request.Monday);
-        var sunday = monday.AddDays(6);
+        DateOnly? asked = request.Monday is null ? null : Monday(request.Monday);
         var app = await services;
+        var at = await app.Queries.GetWeekAtAsync(asked);
+        var monday = at.Week.Monday;
+        var sunday = monday.AddDays(6);
+        var today = at.Now.LocalDate();
+        var current = WorkWeek.MondayOf(today);
         await app.Needs.NeedAsync(monday, sunday);
-        var week = await app.Queries.GetWeekAsync(monday);
-        var marks = (await app.Planner.StatusesAsync(monday, sunday)).ToDictionary(status => status.Date, PlanViews.Marks);
+        var marks = await MarksAsync(app, monday, sunday);
+        var rows = at.Week.Days.Select(day => Views.Row(day, marks.GetValueOrDefault(day.Date) ?? [], at.Now)).ToList();
+        var todayRow = rows.Find(row => row.Place == Place.Today)
+            ?? Views.Row(at.Today, (await MarksAsync(app, today, today)).GetValueOrDefault(today) ?? [], at.Now);
+        var now = Reading(at.Now);
         var oldest = await app.Journal.EarliestAsync() is { } earliest ? WorkWeek.MondayOf(earliest.LocalDate()) : current;
         return new WeekView(
             WeekOf(monday),
             monday > oldest ? Day(monday.AddDays(-7)) : null,
             monday < current ? Day(monday.AddDays(7)) : null,
-            week.Days.Select(day => Views.Row(day, marks.GetValueOrDefault(day.Date) ?? [])).ToList(),
-            Minutes(week.Total));
+            rows,
+            Minutes(at.Week.Total),
+            new TodayView(todayRow, now),
+            Views.ClockOf(rows.Append(todayRow), now));
     }
 
     public async Task<DayView> DayAsync(DayRequest request)
@@ -71,6 +82,9 @@ internal sealed class BridgeHandlers(Task<AppServices> services, Func<bool> reco
 
         return Views.Of(saved);
     }
+
+    private static async Task<Dictionary<DateOnly, IReadOnlyList<DayMark>>> MarksAsync(AppServices app, DateOnly from, DateOnly to) =>
+        (await app.Planner.StatusesAsync(from, to)).ToDictionary(status => status.Date, PlanViews.Marks);
 
     /// <summary>Today is the laptop's date now; every other date comes from the facts' own offsets.</summary>
     private DateOnly Today() => clock.GetLocalNow().LocalDate();
