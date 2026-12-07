@@ -41,7 +41,7 @@ export function App({ locale }: { locale: Locale }) {
         <StatusLine tick={tick} />
       </header>
       <div class="scroller">
-        <main data-wide={screen.kind === 'planner' || undefined}>
+        <main data-wide={screen.kind === 'planner' || undefined} data-screen={screen.kind}>
           {screen.kind === 'week' && (
             <WeekScreen
               monday={screen.monday}

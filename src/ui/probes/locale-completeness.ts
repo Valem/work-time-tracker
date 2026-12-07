@@ -22,3 +22,15 @@ export const lacksMonthName: Language = {
 const { zh: _zurich, ...cantonsWithoutOne } = german.cantons;
 // @ts-expect-error A language lacking the name of one canton is no language.
 export const lacksCantonName: Language = { ...german, cantons: cantonsWithoutOne };
+
+const { running: _running, ...weekWithoutRunning } = german.week;
+// @ts-expect-error A language lacking «läuft» for today's end is no language.
+export const lacksRunningText: Language = { ...german, week: weekWithoutRunning };
+
+const { minimum: _minimum, ...weekWithoutMinimum } = german.week;
+// @ts-expect-error A language lacking «Mindestpause» beside a raised deduction is no language.
+export const lacksMinimumText: Language = { ...german, week: weekWithoutMinimum };
+
+const { eveningUse: _eveningUse, ...segmentsWithoutOne } = german.segments;
+// @ts-expect-error A language lacking the name of one kind on a timeline is no language.
+export const lacksSegmentName: Language = { ...german, segments: segmentsWithoutOne };

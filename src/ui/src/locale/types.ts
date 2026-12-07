@@ -7,6 +7,7 @@ import type {
   LoadReason,
   PauseRole,
   RefusalCode,
+  SegmentKind,
 } from '../bridge/contract';
 
 type Weekdays = readonly [string, string, string, string, string, string, string];
@@ -49,15 +50,35 @@ export interface Language {
   readonly week: {
     readonly heading: (week: string, from: string, to: string) => string;
     readonly previous: string;
+    /** Names the key that steps back too. */
     readonly previousHint: string;
     readonly next: string;
+    /** Names the key that steps on too. */
     readonly nextHint: string;
+    readonly thisWeek: string;
     readonly pause: (duration: string) => string;
     readonly total: (duration: string) => string;
     readonly rebuilt: string;
     readonly rebuiltHint: string;
     readonly openDay: (day: string) => string;
+    /** In place of today's end while the day runs. */
+    readonly running: string;
+    /** Beside a deducted amount where the tier minimum is more than the real pause. */
+    readonly minimum: string;
+    /** The label of the key under the week. */
+    readonly key: string;
   };
+  /** The card on top: today running, its total so far, start, pause and a timeline up to now. */
+  readonly today: {
+    readonly heading: string;
+    readonly soFar: string;
+    readonly since: (start: string) => string;
+    /** The end of a span that is still running, in the key and on the timeline. */
+    readonly now: string;
+    readonly nowAt: (time: string) => string;
+  };
+  /** Each kind a timeline of the week or today draws, as the day view's legend names it. */
+  readonly segments: Readonly<Record<SegmentKind, string>>;
   /** What counts on a day of the week, beside its times; a public holiday's with the names of those that count. */
   readonly marks: {
     readonly holiday: string;
