@@ -1,6 +1,6 @@
 # Today and Week — Technical Concept
 
-**Version:** v1.1.0 · **Feature:** 003-today-and-week · **Brief:** [brief.md](brief.md) v1.0.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.4.2 · **Builds on:** [001 concept](../001-foundation/concept.md) v1.6.6, [002 concept](../002-holiday-planner/concept.md) v1.1.7
+**Version:** v1.2.0 — approved 2026-12-07 · **Feature:** 003-today-and-week · **Brief:** [brief.md](brief.md) v1.1.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.4.2 · **Builds on:** [001 concept](../001-foundation/concept.md) v1.6.6, [002 concept](../002-holiday-planner/concept.md) v1.1.7
 
 ## 1. Executive Context
 
@@ -21,13 +21,13 @@
 
 | FR | Description | Technical Solution |
 |----|-------------|--------------------|
-| FR-011 | The first screen opens on today: the running total, the start, the pause deducted so far, and a timeline up to «jetzt» — with T4 kept, under it a key naming each kind and its spans (the open one «– jetzt»), the timeline's text equivalent — current within a minute without any action (outcome 1) | `week.get` also answers today's row and now, from one reading of the clock (ADR-010); the UI's 30 s refresh (001 §5) |
-| FR-012 | The week as seven timelines on one common clock — work, lunch pause, evening pause, the use after it — and beside each day start – end, the lunch pause from – to, the amount deducted, marked «Mindestpause» where the tier minimum is more than the real pause and without a span where there was no pause, and the total; the week total; today marked and reading «läuft» in place of its end; days ahead without figures or timeline; every figure as the week view shows it today; each row opens its day view as in 0.6.0 (outcomes 2, 3, 4; brief decisions 2, 3, 6) | Day rows carry their place, segments and lunch; the answer carries one clock (ADR-010); the segments are `Workday`'s own spans, unchanged |
+| FR-011 | The first screen opens on today: the running total, the start, the pause deducted so far, and a timeline up to «jetzt» with a key under it naming each kind and its spans (the open one «– jetzt»), the timeline's text equivalent; current within a minute without any action; the card stays above the week while earlier weeks are shown (outcome 1; T2, T4) | `week.get` also answers today's row and now, from one reading of the clock (ADR-010); the UI's 30 s refresh (001 §5) |
+| FR-012 | The week as seven timelines on one common clock — work, lunch pause, evening pause, the use after it — and beside each day start – end, the lunch pause from – to, the amount deducted, marked «Mindestpause» where the tier minimum is more than the real pause and without a span where there was no pause, and the total; the week total; a key under the week naming each kind; today marked and reading «läuft» in place of its end — once an evening pause has begun, its end like a finished day, the minutes after it still in the total; days ahead without times, pause, total or timeline, their marks kept; every figure as the week view shows it today; each row opens its day view as in 0.6.0 (outcomes 2, 3, 4; brief decisions 2, 3, 6–8; T1) | Day rows carry their place, segments and lunch; the answer carries one clock (ADR-010); the segments are `Workday`'s own spans, unchanged |
 | FR-013 | ← and → step to the previous and next week, «Diese Woche» returns to the current one; the shown week stays until the next arrives and the keyboard focus stays where it was (outcome 5) | A key handler on the week screen only; the answer hook keeps the last answer across a change of week; step controls stay focusable at the range's ends (`aria-disabled`) |
-| FR-014 | In a Windows contrast theme every kind in today's and the week's timelines — with T5 kept, the day view's too — stays distinguishable from every other kind and from the empty track (outcome 6) | `@media (forced-colors: active)`: per kind a system colour plus a pattern or edge, `forced-color-adjust: none` on the segments only, scoped to the week screen unless T5 is kept; the normal light and dark looks unchanged |
-| FR-015 | One window: a second start brings the open window forward, restored if minimized, and restarts a stopped Recorder as every start does; the window reopens where and as large as it was left, maximized if it was (outcome 7) | An instance lock and signal per session and data folder; the placement in a small file beside the data file (ADR-011) |
+| FR-014 | In a Windows contrast theme every kind in today's, the week's and the day view's timelines stays distinguishable from every other kind and from the empty track (outcome 6; T5) | `@media (forced-colors: active)`: per kind a system colour plus a pattern or edge, `forced-color-adjust: none` on the segments only, shared by every timeline; the normal light and dark looks unchanged |
+| FR-015 | One window: a second start brings the open window forward, restored if minimized, and restarts a stopped Recorder as every start does; the window reopens where and as large as it was left, maximized if it was; from start to the first paint it shows the page's background for Windows' light or dark app mode (outcome 7; T3) | An instance lock and signal per session and data folder; the placement in a small file beside the data file (ADR-011); the form's and web view's background set before first show |
 | FR-004 | (001, cited) Week and day view — the week extended by FR-012; the day view stays as it is | — |
-| FR-010 | (002, cited) The week's day marks — unchanged beside each day, on days ahead too | — |
+| FR-010 | (002, cited) The week's day marks — unchanged beside each day, on days ahead too (owner, brief decision 8) | — |
 | NFR-001 | (unchanged, 002 §1) No network connection but its exceptions; this feature adds none | — |
 | NFR-005 | **(extended)** The de-CH locale also supplies «Heute», «bisher», «seit», «läuft», «jetzt», «Diese Woche», «Mindestpause», the key's kind names and the step hints naming ← and → | — |
 
@@ -56,7 +56,7 @@ No rule is added or changed: the twenty business rules of 001 and 002 stay as wr
 | 1 opens on today, running, untouched | FR-011 | AC-1.1 |
 | 2 the week as timelines on one clock | FR-012 | AC-1.2 |
 | 3 figures beside each day, «Mindestpause», equal to the week view | FR-012 | AC-1.3 |
-| 4 today «läuft», days ahead empty | FR-012 | AC-1.4 |
+| 4 today «läuft» or its end after an evening pause, days ahead only their marks | FR-012 | AC-1.4 |
 | 5 arrow keys, «Diese Woche», focus kept | FR-013 | AC-1.5 |
 | 6 contrast theme | FR-014 | AC-1.6 |
 | 7 one window, reopens where it was | FR-015 | AC-2.1, AC-2.2, AC-2.3 |
@@ -80,7 +80,7 @@ one clock for everything drawn on the screen. The segments are `Workday`'s own �
 span that reaches now; the night pause and Windows' own wakes stay the day view's. The clock runs 06:00–24:00, from the earlier whole hour where a segment on the screen or now lies
 before 06:00; «jetzt» is drawn at the running segment's end when one runs, else at now. One
 application query reads the clock once and derives week and today from that reading, so the card, today's row and «jetzt» agree to the minute. The UI maps a kind to its style, the basis
-`tierMinimum` to «Mindestpause» and the place `today` to «läuft», and shows nothing for a row whose place is `ahead`.\
+`tierMinimum` to «Mindestpause» and the place `today` to «läuft» until the row carries an evening pause, and shows only the marks of a row whose place is `ahead`.\
 **Rejected alternatives:** seven `day.get` per week — eight round trips per step, and the UI would decide which day is today · a separate `today.get` — a second clock reading, so the card
 and today's row could differ by a minute · the clock fitted in the UI — it would compute positions · 00:00–24:00 as in the day view — the work fills less than half of each row · a clock
 fitted to each week's earliest and latest minute — the axis would shift at every step.\
@@ -257,11 +257,11 @@ week.get   { monday? }   (changed) → as 002, and:
   message type and no new refusal code.
 - **Values:** as 001: minutes after the day's midnight at the fact's offset (1440 = 24:00), now at the laptop's current offset. The UI places segments and «jetzt» on the clock and
   formats values; it never compares dates, finds today, decides a raised minimum or picks the clock.
-- **Display rules in the UI, from host values only:** `place: today` → the row marked (`aria-current="date"`) and «läuft» in place of the end; `place: ahead` → no times, pause, total
+- **Display rules in the UI, from host values only:** `place: today` → the row marked (`aria-current="date"`) and «läuft» in place of the end, or the end once the row carries an `eveningPause` segment; `place: ahead` → no times, pause, total
   or timeline, the marks of FR-010 kept; `basis: tierMinimum` → «Mindestpause» beside the deducted amount, the span only where `pause` is not null; `running` → «jetzt» drawn at that
-  segment's end (else at `now`) and, with T4 kept, «jetzt» as its end in the key.
-- **«läuft» once an evening pause has begun** (open for the owner, §6): today reads «läuft» all day, also after BR-012 has ended it where that pause started. The other answer changes this
-  sentence and AC-1.4 only: today's row then shows its end once it carries an `eveningPause` segment, «läuft» before.
+  segment's end (else at `now`) and «jetzt» as its end in the key.
+- **Today's end** (owner): before any evening pause today reads «07:57 – läuft» and the card «seit 07:57»; once BR-012 has ended the day where an evening pause began, row and card
+  read «07:57 – 17:00» like a finished day, and the use after the pause still adds to the total.
 - **Keys and focus:** on the week screen only, ← and → ask for the previous and next week the answer names and do nothing where it names none; the planner keeps its own arrow keys (002 H20).
   A change of week keeps the shown answer until the new one arrives — «Wird geladen …» shows only where there is none yet — and moves no focus.
 - **Refresh:** as 001 — every 30 s while visible, and when shown again or focused.
@@ -318,24 +318,25 @@ pause 10:00–12:30 starts before the lunch window and lasts over 2 h, so BR-012
 | The target laptop with the .NET SDK and Node.js as for 001 and 002, the installed app's window closed while M1's build runs | Owner | M1, end of Phase-1 |
 | One display at 150 % scaling for one look at the reopened window | Owner | Phase-2 (AC-2.3) |
 | A GitHub account to submit to `microsoft/winget-pkgs` | Owner | Phase-2 |
-| Outside: 0.6.0's winget listing, still waiting for a winget-pkgs moderator | winget-pkgs | Phase-2's submission order, not its ACs |
+| Outside: 0.6.0's winget listing, still waiting for a winget-pkgs moderator — 003 does not wait for it (owner); tracked at the done gate | winget-pkgs | Done gate, not Phase-2 |
 
-### Decisions for the owner at the gate
+### Decisions taken at the gate (owner, 2026-12-07)
 
 1. **Nothing hard to undo, on cost or on security:** no schema step, no new connection, no new package; `window.json` is deleted with the data folder.
-2. **Section 7**, every row open.
-3. **«läuft» once an evening pause has begun** — all day (as written), or the end once BR-012 has ended the day (§5; one sentence and AC-1.4 change).
-4. **The release's order** relative to 0.6.0's pending listing: submit after it is merged, or a submission that supersedes it.
+2. **Section 7:** T1–T5 kept.
+3. **Today's end:** «läuft» until an evening pause begins, then the end like a finished day (§5, AC-1.4).
+4. **Days ahead:** no times, pause, total or timeline; 002's marks stay.
+5. **Release order:** 003 releases as the next version without waiting for 0.6.0's winget listing; «validated» is Phase-2's bar.
 
 ### Phase 1: Today and the week
 
 **Goal:** The person opens the app on today, running, above the week drawn as seven timelines on one clock with every figure for the timesheet beside each day; the keyboard steps
 through weeks and every timeline reads in a contrast theme — outcomes 1–6 on one screen, the riskiest premise (one answer agreeing to the minute with today's week view) first.\
 **Stop point:** The owner reads today and the week off the new screen in the app they use every day — or the picture changes before the window work is built.\
-**Rides along:** the new texts with their probe; the answer hook keeping the shown week; the contrast styles — shared with the day view's timeline, so cutting T5 means scoping them to the week screen.\
+**Rides along:** the new texts with their probe; the answer hook keeping the shown week; the contrast styles, shared with the day view's timeline.\
 **Milestone:** M1 — on the target laptop the owner uses the new screen on their own data for a few working days, with the build from source: `pwsh tools/run.ps1`. Phase-2 waits until they have.\
-**Scope:** the week-and-today query; `week.get`'s places, segments, lunch, today and clock (§5); the today card (its key per T4); the week as timelines with figures, «läuft» and empty
-days ahead (its key per T1); ← → and «Diese Woche» with focus kept; forced-colors styles (the day view's per T5).\
+**Scope:** the week-and-today query; `week.get`'s places, segments, lunch, today and clock (§5); the today card with its key; the week as timelines with figures, its key, «läuft» or today's end,
+and days ahead with marks only; ← → and «Diese Woche» with focus kept; forced-colors styles for every timeline.\
 **Constraints:** no business rule and no domain type changes; the UI computes nothing (ADR-010); no text or format outside a locale (NFR-005); CSP stays `'self'`; the day screen looks
 as before outside a contrast theme; no new package.\
 **References:** ADR-006 (web UI), ADR-010 (week answer) · FR-004 (week view), FR-010 (day marks), FR-011 (today), FR-012 (week picture), FR-013 (keyboard steps), FR-014 (contrast), UC-004, UC-010, BR-005, BR-007, BR-008, BR-010, BR-012
@@ -344,12 +345,12 @@ as before outside a contrast theme; no new package.\
 
 | AC | Criteria | Traces To |
 |----|----------|-----------|
-| AC-1.1 | With W and T imported, the App started at a minute N between 13:00 and 16:56 shows as its first screen today's card above the current week: today's date, start «07:57», «Pause 0:42», total (N − 07:57) − 0:42, a timeline with work 07:57–12:06, lunch pause 12:06–12:48, work 12:48 to «jetzt» at N (with T4 kept, the key «Arbeit 07:57 – 12:06, 12:48 – jetzt», «Mittagspause 12:06 – 12:48»). Read at N + 1, N + 2 and N + 3 with no input to the window, total and «jetzt» equal the expected values at that minute ± 1 min | FR-011, UC-010, BR-007 |
-| AC-1.2 | On W every day's timeline shows exactly the spans of the table as work, Do's 10:00–10:20 inside work, each lunch pause as lunch, Mi's evening pause 17:08–22:05 and the use after it 22:05–23:10 as their own kinds; Sa and So show an empty track; the clock reads 06:00–24:00, and the 12:00 position lies within 1 px in every row and in the today card | FR-012, UC-004, BR-007, BR-012 |
+| AC-1.1 | With W and T imported, the App started at a minute N between 13:00 and 16:56 shows as its first screen today's card above the current week: today's date, start «07:57», «Pause 0:42», total (N − 07:57) − 0:42, a timeline with work 07:57–12:06, lunch pause 12:06–12:48, work 12:48 to «jetzt» at N, and the key «Arbeit 07:57 – 12:06, 12:48 – jetzt», «Mittagspause 12:06 – 12:48». Read at N + 1, N + 2 and N + 3 with no input to the window, total and «jetzt» equal the expected values at that minute ± 1 min | FR-011, UC-010, BR-007 |
+| AC-1.2 | On W every day's timeline shows exactly the spans of the table as work, Do's 10:00–10:20 inside work, each lunch pause as lunch, Mi's evening pause 17:08–22:05 and the use after it 22:05–23:10 as their own kinds; Sa and So show an empty track; the key under the week names work, lunch pause, evening pause and use after it; the clock reads 06:00–24:00, and the 12:00 position lies within 1 px in every row and in the today card | FR-012, UC-004, BR-007, BR-012 |
 | AC-1.3 | On W each row reads as the table — e.g. «Di 01.12.2026  07:39 – 18:21  12:25 – 13:10  1:00 Mindestpause  9:42», Fr «0:30 Mindestpause» without a span — and the week total «43:14»; every start, end, break, total and the week total equal `wtt-cli weeks --db <scratch> --no-import` for W, each lunch span equals that day's lunch pause in the day view, and the rebuilt marks show as before | FR-012, UC-004, BR-005, BR-007, BR-008, BR-010, BR-012 |
-| AC-1.4 | In the current week, T's row is marked as today (`aria-current="date"`) and reads «07:57 – läuft» with its figures equal to the today card's; on T′'s file today reads «07:00 – läuft» (§5, open for the owner); every day after T shows no times, pause, total or timeline, and a holiday booked on one of them still shows its mark | FR-012, FR-010, UC-004, UC-010 |
-| AC-1.5 | From W, → steps one week per press up to the current week and then does nothing; ← steps back to week 47 and then does nothing; «Diese Woche» from week 47 shows the current week; the same by clicking «‹» and «›». After every step the focused element is the one focused before it — a step control, also where it can step no further, or a day row, then the same weekday's row — and no «Wird geladen …» appears between two weeks. On the day screen, the planner and the settings, ← and → step no week, and the planner's arrow keys still move between days | FR-013, UC-004 |
-| AC-1.6 | With Windows' contrast themes «Nachthimmel» and «Wüste» applied in turn: in the today card and W's rows each kind shown — work, lunch pause, evening pause, use after it, «jetzt» — and, with T5 kept, in the day view of 001 AC-1.1's Tuesday also night pause and ignored Windows wake, differs in colour or pattern from every other kind and from the empty track on a screenshot, and each key entry shows its kind's look; outside a contrast theme the day view's screenshot equals 0.6.0's | FR-014, UC-004, UC-010 |
+| AC-1.4 | In the current week, T's row is marked as today (`aria-current="date"`) and reads «07:57 – läuft» with its figures equal to the today card's; on T′'s file today's row reads «07:00 – 10:00» and the card «07:00 – 10:00», the total still growing each minute with the use since 12:30; every day after T shows no times, pause, total or timeline, and a holiday booked on one of them still shows its mark | FR-012, FR-010, UC-004, UC-010 |
+| AC-1.5 | From W, → steps one week per press up to the current week and then does nothing; ← steps back to week 47 and then does nothing; «Diese Woche» from week 47 shows the current week; the same by clicking «‹» and «›». After every step the focused element is the one focused before it — a step control, also where it can step no further, or a day row, then the same weekday's row — no «Wird geladen …» appears between two weeks, and the today card stays above every week shown. On the day screen, the planner and the settings, ← and → step no week, and the planner's arrow keys still move between days | FR-013, UC-004 |
+| AC-1.6 | With Windows' contrast themes «Nachthimmel» and «Wüste» applied in turn: in the today card and W's rows each kind shown — work, lunch pause, evening pause, use after it, «jetzt» — and in the day view of 001 AC-1.1's Tuesday also night pause and ignored Windows wake — differs in colour or pattern from every other kind and from the empty track on a screenshot, and each key entry shows its kind's look; outside a contrast theme the day view's screenshot equals 0.6.0's | FR-014, UC-004, UC-010 |
 | AC-1.7 | Every new text is German with Swiss formats; a copy of the de-CH texts lacking «läuft» or «Mindestpause» fails verify | FR-011, FR-012, FR-013 |
 | AC-1.8 | A click on W's Mi row, and Enter on it, opens Mi's day view, and its way back returns to W; the day view shows 001 AC-3.2's synthetic days with the same figures, timeline, legend and explanation as 0.6.0; `wtt-cli weeks` prints W as 0.6.0 does; verify passes its 20 rule tests unchanged | FR-004, FR-012, UC-004, BR-007, BR-008, BR-012 |
 
@@ -359,7 +360,7 @@ as before outside a contrast theme; no new package.\
 unchanged — outcome 7 and the brief's «same data file».\
 **Stop point:** Release candidate published and its winget submission validated; the merge is winget-pkgs' moderators' (Human dependencies).\
 **Rides along:** the release workflow and winget submission (ADR-002, ADR-005).\
-**Scope:** the instance lock and hand-over, with the Recorder restart and the lock released at close; the placement read before first show and written at close; fallbacks for a missing, unreadable or off-screen placement; network probe; tag-built release; upgrade from 0.6.0.\
+**Scope:** the instance lock and hand-over, with the Recorder restart and the lock released at close; the placement read before first show and written at close; fallbacks for a missing, unreadable or off-screen placement; the background before the first paint (T3); network probe; tag-built release; upgrade from 0.6.0.\
 **Constraints:** no schema step and nothing written to the data file (ADR-004, ADR-011); no network code (NFR-001); the Recorder untouched.\
 **References:** ADR-002 (distribution), ADR-004 (store), ADR-005 (CI), ADR-011 (one window) · FR-011 (today), FR-012 (week picture), FR-015 (one window), UC-004, UC-011
 
@@ -368,7 +369,7 @@ unchanged — outcome 7 and the brief's «same data file».\
 | AC | Criteria | Traces To |
 |----|----------|-----------|
 | AC-2.1 | With the App open on a data folder, minimized or behind another window, a second `wtt --data <same folder>` — and, installed, the Start-menu shortcut — shows the open window restored and in the foreground within 2 s; 5 s later one App process runs for that folder and no second window was shown; a Recorder ended before that second start runs again within 60 s; a start within 1 s of closing the window opens a window; `wtt --data <another folder>` opens a window of its own | FR-015, UC-011 |
-| AC-2.2 | Moved to left 200, top 150 and sized 1300 × 800 (outer bounds, `GetWindowRect`), closed and started again: the same rectangle. Closed maximized: reopens maximized on that screen, and restoring gives the last normal rectangle. Closed while minimized: reopens at the last normal rectangle. A `window.json` naming a rectangle on no attached screen: opens at that size wholly on the primary screen; one holding no valid placement, or none at all: client area 1100 × 720, centred, as 0.6.0 | FR-015, UC-011 |
+| AC-2.2 | Moved to left 200, top 150 and sized 1300 × 800 (outer bounds, `GetWindowRect`), closed and started again: the same rectangle. Closed maximized: reopens maximized on that screen, and restoring gives the last normal rectangle. Closed while minimized: reopens at the last normal rectangle. A `window.json` naming a rectangle on no attached screen: opens at that size wholly on the primary screen; one holding no valid placement, or none at all: client area 1100 × 720, centred, as 0.6.0. In Windows' dark app mode a 60 fps screen recording of a start shows no white frame in the window before the page paints | FR-015, UC-011 |
 | AC-2.3 | On a display at 150 % scaling, AC-2.2's first three cases give the same rectangles; the owner looks once and confirms the window reopens where and as large as it was left | FR-015, UC-011 |
 | AC-2.4 | After a day of use the data file's schema version is unchanged and the placement is only in `window.json`; the 0.6.0 build opens the file and shows every week as this build does; uninstalling removes `window.json` with the data folder | FR-012, FR-015, UC-004 |
 | AC-2.5 | On the installed release, 1 h awake with today and the week shown, refreshed, stepped through and a second start made: no outbound connection from the app's process tree but NFR-001's exceptions | FR-011, FR-015, UC-011 |
@@ -378,8 +379,8 @@ unchanged — outcome 7 and the brief's «same data file».\
 
 | # | Item | Why | From | Decision |
 |---|------|-----|------|----------|
-| T1 | A key under the week names each kind drawn (work, lunch pause, evening pause, use after it), worded as the day view's legend | The week's kinds read without opening a day, in every theme | v1.0.0 | open (owner) |
-| T2 | The today card stays above the week while another week is shown | Today stays in view while looking back | v1.0.0 | open (owner) |
-| T3 | The window shows the theme's background colour before the page paints | No white flash at start in a dark theme | v1.0.0 | open (owner) |
-| T4 | Under today's timeline a key naming each kind and its spans («Arbeit 07:57 – 12:06, 12:48 – jetzt») | Shown in the approved sketch, not in the brief; it is also the timeline's text equivalent for screen readers | design review v1.0.0 | open (owner) |
-| T5 | The contrast-theme styles also in the day view's timeline (night pause, Windows wakes) | The brief's outcome 6 names timelines, the repairs line «this screen»; the styles are shared, so cutting it costs scoping them to the week screen | design review v1.0.0 | open (owner) |
+| T1 | A key under the week names each kind drawn (work, lunch pause, evening pause, use after it), worded as the day view's legend | The week's kinds read without opening a day, in every theme | v1.0.0 | Keep (owner) |
+| T2 | The today card stays above the week while another week is shown | Today stays in view while looking back | v1.0.0 | Keep (owner) |
+| T3 | The window shows the theme's background colour before the page paints | No white flash at start in a dark theme | v1.0.0 | Keep (owner) |
+| T4 | Under today's timeline a key naming each kind and its spans («Arbeit 07:57 – 12:06, 12:48 – jetzt») | Shown in the approved sketch, not in the brief; it is also the timeline's text equivalent for screen readers | design review v1.0.0 | Keep (owner) |
+| T5 | The contrast-theme styles also in the day view's timeline (night pause, Windows wakes) | The brief's outcome 6 names timelines, the repairs line «this screen»; the styles are shared by every timeline | design review v1.0.0 | Keep (owner) |
