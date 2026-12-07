@@ -1,21 +1,21 @@
 # Today and Week — Intent Brief
 
-**Version:** v1.0.0 — draft · **Feature:** 003-today-and-week
+**Version:** v1.0.0 — approved 2026-12-07 · **Feature:** 003-today-and-week
 
 ```text
 Type:            feature in Work Time Tracker                                        [you]
 Goal:            I open the app and see my day and my week as a picture, with the    [you]
                  figures for the timesheet beside it, the lunch pause included.
-Actors & story:  Me / a colleague → opens the app during or after the day → sees     [you | assumed]
+Actors & story:  Me / a colleague → opens the app during or after the day → sees     [you]          
                  today running and the week as timelines → reads off start, end,
                  pause from–to and total → types them into the timesheet.
 Inputs/Outputs:  in: the recorded use and the lunch rule, as today. out: the first   [repo | you]
                  screen. unchanged: every rule and every total; the day screen.
 NOT:             no daily target or «Feierabend» time, no copying or export, no      [you]
                  pause windows, no month or year view (ideas of their own).
-Drivers:         zero daily effort · nothing leaves the laptop · free (vision) ·     [you | assumed]
+Drivers:         zero daily effort · nothing leaves the laptop · free (vision) ·     [you]          
                  the screens compute nothing: every figure comes from the rules.
-Outcome:         1 the app opens on today: running total, start, pause so far and    [you | assumed]
+Outcome:         1 the app opens on today: running total, start, pause so far and    [you]          
                    a timeline up to «jetzt», current within a minute, untouched
                  2 the week shows each day as a timeline on one common clock: work,
                    lunch pause, evening pause and the use after it
@@ -31,7 +31,7 @@ Outcome:         1 the app opens on today: running total, start, pause so far an
                  7 a second start brings the open window forward; the window
                    reopens where and as large as it was left
 Constraints:     Windows 11; German, Swiss formats; same data file, no new data     [repo]
-Budget:          M — ≤ 4 phases, ≤ 2 review rounds per phase, ≤ 6 FRs, concept ≤ 400 [assumed]
+Budget:          M — ≤ 4 phases, ≤ 2 review rounds per phase, ≤ 6 FRs, concept ≤ 400 [you]    
 Evidence:        how the window behaves at 150 % scaling → one look on such a       [agent]
                  display → owner
 ```
