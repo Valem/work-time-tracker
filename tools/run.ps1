@@ -6,7 +6,9 @@
 .DESCRIPTION
     Default: builds the Recorder and the app, starts the Recorder unless this session already runs one, then
     opens the app. Both run through the signed dotnet host, so Smart App Control never meets an unsigned
-    executable during development.
+    executable during development. On the person's own data folder it starts nothing while the build's schema is
+    newer than the own wtt.db's (read-only, PRAGMA user_version): migrations are forward-only, and the installed app
+    would refuse the migrated file. -Trial or -Data try such a build.
 
     -Publish publishes the app and the Recorder self-contained for win-x64 into one folder.
     -Installer also compiles installer\wtt.iss with Inno Setup into artifacts\installer\wtt-setup.exe.
@@ -63,13 +65,24 @@ function Assert-RecorderProject {
 # The Recorder's single-instance mutex, as Wtt.Infrastructure.DataFolder names it: the shared name for the
 # person's own data folder, a name of its own for any other (the first 16 hex digits of the SHA-256 of the
 # full path, without a trailing separator, upper-cased, in UTF-8).
+$ownDataFolder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WorkTimeTracker'
+
+function Get-NormalizedPath {
+    param([string] $Path)
+    [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/').ToUpperInvariant()
+}
+
+# No folder means the person's own, as the programs read --data.
+function Test-OwnDataFolder {
+    param([string] $DataFolder)
+    -not $DataFolder -or (Get-NormalizedPath $DataFolder) -eq (Get-NormalizedPath $ownDataFolder)
+}
+
 function Get-RecorderMutexName {
     param([string] $DataFolder)
     $base = 'Local\WorkTimeTracker.Recorder'
-    $normalize = { param($path) [System.IO.Path]::GetFullPath($path).TrimEnd('\', '/').ToUpperInvariant() }
-    $default = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WorkTimeTracker'
-    if (-not $DataFolder -or (& $normalize $DataFolder) -eq (& $normalize $default)) { return $base }
-    $hash = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes((& $normalize $DataFolder)))
+    if (Test-OwnDataFolder $DataFolder) { return $base }
+    $hash = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes((Get-NormalizedPath $DataFolder)))
     return "$base.$([Convert]::ToHexString($hash).Substring(0, 16))"
 }
 
@@ -145,8 +158,45 @@ function Start-Programs {
 }
 
 function Start-Locally {
+    $dataPath = if ($Data) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Data) }
     Build-Locally
-    Start-Programs $(if ($Data) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Data) })
+    if (Test-OwnDataFolder $dataPath) { Assert-OwnDataFileCurrent -Binaries (Join-Path $root "src/Wtt.App/$output") }
+    Start-Programs $dataPath
+}
+
+# Migrations are forward-only: a build whose schema is newer than the own data file's would migrate it for good, and
+# the installed app would refuse it from then on. The own file is opened read-only; a newer build waits for -Trial.
+function Assert-OwnDataFileCurrent {
+    param([string] $Binaries)
+    $ownDataFile = Join-Path $ownDataFolder 'wtt.db'
+    if (-not (Test-Path -LiteralPath $ownDataFile -PathType Leaf)) { return }
+    $buildSchema = Get-BuildSchemaVersion -Binaries $Binaries
+    $fileSchema = Get-SchemaVersion -Path $ownDataFile -Binaries $Binaries
+    if ($fileSchema -lt $buildSchema) {
+        throw "Your own data file has schema $fileSchema; this build would migrate it to $buildSchema for good, and the installed app could no longer open it. Try this build on a copy with -Trial, or on another folder with -Data <folder>. Nothing was started: $ownDataFile"
+    }
+}
+
+function Get-BuildSchemaVersion {
+    param([string] $Binaries)
+    $infrastructure = [System.Reflection.Assembly]::LoadFrom((Join-Path $Binaries 'Wtt.Infrastructure.dll'))
+    $latest = $infrastructure.GetType('Wtt.Infrastructure.Storage.Migrations', $true)?.GetProperty('Latest', [System.Reflection.BindingFlags] 'Public, NonPublic, Static')
+    if (-not $latest) { throw 'This build names no schema version (Wtt.Infrastructure.Storage.Migrations.Latest); the own data file stays untouched.' }
+    return [int] $latest.GetValue($null)
+}
+
+function Get-SchemaVersion {
+    param([string] $Path, [string] $Binaries)
+    $connection = New-SqliteConnection -Path $Path -Mode ReadOnly -Binaries $Binaries
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        $command.CommandText = 'PRAGMA user_version;'
+        return [int] $command.ExecuteScalar()
+    }
+    finally {
+        $connection.Dispose()
+    }
 }
 
 # Zurich's public holidays of 2027 in OpenHolidays' answer shape — synthetic, as the rule tests' fixture lists them.
@@ -176,32 +226,34 @@ function Assert-OutsideRepository {
     if ($inside) { throw "A trial folder must lie outside the repository: $Path" }
 }
 
-# SQLite's online backup through Microsoft.Data.Sqlite as the built programs ship it: one consistent copy even while a
-# Recorder writes, the source opened read-only. Loads the assemblies from the given build output into this process.
+# Microsoft.Data.Sqlite as the built programs ship it, loaded from the given build output into this process.
+function New-SqliteConnection {
+    param([string] $Path, [ValidateSet('ReadOnly', 'ReadWriteCreate')] [string] $Mode, [string] $Binaries)
+    if (-not ('Microsoft.Data.Sqlite.SqliteConnection' -as [type])) {
+        $architecture = switch ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture) {
+            'Arm64' { 'win-arm64' }
+            'X86' { 'win-x86' }
+            default { 'win-x64' }
+        }
+        [void][System.Runtime.InteropServices.NativeLibrary]::Load((Join-Path $Binaries "runtimes/$architecture/native/e_sqlite3.dll"))
+        foreach ($assembly in 'SQLitePCLRaw.core', 'SQLitePCLRaw.provider.e_sqlite3', 'SQLitePCLRaw.batteries_v2', 'Microsoft.Data.Sqlite') {
+            Add-Type -Path (Join-Path $Binaries "$assembly.dll")
+        }
+    }
+    # PowerShell sets a connection-string builder's properties as dictionary keys: the keywords themselves, then.
+    $builder = [Microsoft.Data.Sqlite.SqliteConnectionStringBuilder]::new()
+    $builder['Data Source'] = $Path
+    $builder['Mode'] = [Microsoft.Data.Sqlite.SqliteOpenMode] $Mode
+    $builder['Pooling'] = $false
+    $builder['Default Timeout'] = 30
+    [Microsoft.Data.Sqlite.SqliteConnection]::new($builder.ToString())
+}
+
+# SQLite's online backup: one consistent copy even while a Recorder writes, the source opened read-only.
 function Backup-DataFile {
     param([string] $From, [string] $To, [string] $Binaries)
-    $architecture = switch ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture) {
-        'Arm64' { 'win-arm64' }
-        'X86' { 'win-x86' }
-        default { 'win-x64' }
-    }
-    [void][System.Runtime.InteropServices.NativeLibrary]::Load((Join-Path $Binaries "runtimes/$architecture/native/e_sqlite3.dll"))
-    foreach ($assembly in 'SQLitePCLRaw.core', 'SQLitePCLRaw.provider.e_sqlite3', 'SQLitePCLRaw.batteries_v2', 'Microsoft.Data.Sqlite') {
-        Add-Type -Path (Join-Path $Binaries "$assembly.dll")
-    }
-
-    $connectionTo = {
-        param([string] $Path, [Microsoft.Data.Sqlite.SqliteOpenMode] $Mode)
-        # PowerShell sets a connection-string builder's properties as dictionary keys: the keywords themselves, then.
-        $builder = [Microsoft.Data.Sqlite.SqliteConnectionStringBuilder]::new()
-        $builder['Data Source'] = $Path
-        $builder['Mode'] = $Mode
-        $builder['Pooling'] = $false
-        $builder['Default Timeout'] = 30
-        [Microsoft.Data.Sqlite.SqliteConnection]::new($builder.ToString())
-    }
-    $source = & $connectionTo $From ([Microsoft.Data.Sqlite.SqliteOpenMode]::ReadOnly)
-    $copy = & $connectionTo $To ([Microsoft.Data.Sqlite.SqliteOpenMode]::ReadWriteCreate)
+    $source = New-SqliteConnection -Path $From -Mode ReadOnly -Binaries $Binaries
+    $copy = New-SqliteConnection -Path $To -Mode ReadWriteCreate -Binaries $Binaries
     try {
         $source.Open()
         $copy.Open()
@@ -242,7 +294,7 @@ function Write-TrialCalendar {
 
 function Start-Trial {
     if ($Data -or $Publish -or $Installer) { throw '-Trial chooses its own data folder; it cannot be combined with -Data, -Publish or -Installer.' }
-    $ownDataFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WorkTimeTracker/wtt.db'
+    $ownDataFile = Join-Path $ownDataFolder 'wtt.db'
     if (-not (Test-Path -LiteralPath $ownDataFile -PathType Leaf)) { throw "There is no data file to try: $ownDataFile" }
     $trialFolder = Join-Path $env:TEMP "wtt-trial/$(Get-Date -Format 'yyyyMMdd-HHmmss')"
     Assert-OutsideRepository $trialFolder
