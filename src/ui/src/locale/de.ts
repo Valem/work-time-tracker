@@ -171,7 +171,7 @@ export const german: Language = {
       start: 'Brückentage eintragen',
       heading: 'Brückentage eintragen',
       instruction:
-        'Klick auf einen Tag: Brückentag → ½ Brückentag → keiner. Ziehen setzt mehrere, ab einem Brückentag entfernt es sie. Ferien bleiben, wie sie sind.',
+        'Klick auf einen Tag: Brückentag → ½ Brückentag → keiner; wo nur ein halber Arbeitstag bleibt: ½ Brückentag → keiner. Ziehen setzt mehrere, ab einem Brückentag entfernt es sie. Ferien bleiben, wie sie sind.',
       live: (span, dates, removing) =>
         dates === 0
           ? `${span}: keine Änderung`

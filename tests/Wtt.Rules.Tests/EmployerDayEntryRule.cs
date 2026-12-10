@@ -26,6 +26,39 @@ public sealed class EmployerDayEntryRule
                 new[] { "2027-05-06", "2027-05-07", "2027-05-10" }.Select(date => Clicks(plan, date, 1).Single()));
         });
 
+        rule.Check("Monday 13.09 with Knabenschiessen ticked leaves half a working day: clicks go none → half → none, a whole one goes to none", () =>
+        {
+            var plan = Zurich();
+            plan.Tick("2027-09-13");
+            Assert.Equal([new EmployerDayChange(D("2027-09-13"), null, DayPart.Half)], plan.Click("2027-09-13", PlanLayer.EmployerDays).EmployerDays);
+            Assert.Equal([null], Clicks(plan, "2027-09-13", 1));
+            Assert.Equal([null], Clicks(plan.EmployerDays(DayPart.Whole, "2027-09-13"), "2027-09-13", 1));
+        });
+
+        rule.Check("unticked, Knabenschiessen leaves a whole working day: clicks go none → whole; on a half Monday ticked it leaves none: none → whole", () =>
+        {
+            Assert.Equal([DayPart.Whole, DayPart.Half, null], Clicks(Zurich(), "2027-09-13", 3));
+            var halfMonday = new PlanScenario(Settings(2027, half: "Mon", canton: Canton.ZH)).Loaded(Zurich2027);
+            halfMonday.Tick("2027-09-13");
+            Assert.Equal([DayPart.Whole, DayPart.Half, null], Clicks(halfMonday, "2027-09-13", 3));
+        });
+
+        rule.Check("a drag 13.–14.09 with Knabenschiessen ticked sets 13.09 half and 14.09 whole", () =>
+        {
+            var plan = Zurich();
+            plan.Tick("2027-09-13");
+            plan.Drag("2027-09-13", "2027-09-14", PlanLayer.EmployerDays);
+            Assert.Equal(["2027-09-13 Half", "2027-09-14 Whole"], plan.EmployerDaysBetween("2027-09-01", "2027-09-30"));
+        });
+
+        rule.Check("a Monday whose share in the settings is half behaves the same: clicks go none → half → none, a drag sets it half", () =>
+        {
+            var halfMonday = new PlanScenario(Settings(2027, half: "Mon", canton: Canton.ZH)).Loaded(Zurich2027);
+            Assert.Equal([DayPart.Half, null], Clicks(halfMonday, "2027-09-20", 2));
+            halfMonday.Drag("2027-09-19", "2027-09-21", PlanLayer.EmployerDays);
+            Assert.Equal(["2027-09-20 Half", "2027-09-21 Whole"], halfMonday.EmployerDaysBetween("2027-09-01", "2027-09-30"));
+        });
+
         rule.Check("a drag Wednesday 22.12 → Sunday 26.12 sets 22.–24.12 whole; then 23.12 → 24.12 removes 23.–24.12", () =>
         {
             var plan = Zurich();

@@ -153,21 +153,25 @@ public sealed class PlanRules : IPlanRules
     /// <summary>
     /// Covers the dates from the anchor to the end, both included. Bookings: erasing removes the bookings on the bookable
     /// dates, booking books each bookable date whole; a date that cannot be booked keeps what it holds. Brückentage: erasing
-    /// removes those on the dates covered, setting sets every Monday–Friday date whole. Neither changes the other layer or a
+    /// removes those on the dates covered, setting sets every Monday–Friday date the Brückentag it takes — half where only
+    /// half a working day is left beside its public holidays that count, else whole. Neither changes the other layer or a
     /// tick.
     /// </summary>
     public PlanChange Drag(PlanFacts facts, DateOnly anchor, DateOnly to, PlanLayer layer)
     {
-        DayPart? after = ModeOf(facts, anchor, layer) == DragMode.Erase ? null : DayPart.Whole;
+        var erase = ModeOf(facts, anchor, layer) == DragMode.Erase;
         var (first, last) = anchor <= to ? (anchor, to) : (to, anchor);
-        return layer == PlanLayer.Bookings ? SetBookings(facts, first, last, after) : SetEmployerDays(facts, first, last, after);
+        return layer == PlanLayer.Bookings
+            ? SetBookings(facts, first, last, erase ? null : DayPart.Whole)
+            : SetEmployerDays(facts, first, last, erase);
     }
 
     /// <summary>
     /// Bookings: cycles a bookable date's booking none → whole → half → none — none → half → none where its share is a
     /// half, a whole booking going to none; anywhere else nothing. Brückentage: cycles a Monday–Friday date's Brückentag
-    /// none → whole → half → none; on Saturday and Sunday nothing. A click never ticks: public holidays are ticked in «Mein
-    /// Jahr» only.
+    /// none → whole → half → none — none → half → none where only half a working day is left beside its public holidays
+    /// that count, a whole Brückentag going to none; on Saturday and Sunday nothing. A click never ticks: public holidays
+    /// are ticked in «Mein Jahr» only.
     /// </summary>
     public PlanChange Click(PlanFacts facts, DateOnly date, PlanLayer layer) => layer switch
     {
@@ -227,14 +231,22 @@ public sealed class PlanRules : IPlanRules
         }
 
         var before = facts.Plan.EmployerDayOn(date);
-        DayPart? next = before switch
+        var set = EmployerDayTaking(date, facts);
+        DayPart? next = (set, before) switch
         {
-            null => DayPart.Whole,
-            DayPart.Whole => DayPart.Half,
+            (_, null) => set,
+            (DayPart.Whole, DayPart.Whole) => DayPart.Half,
             _ => null,
         };
         return PlanChange.OfEmployerDay(date, before, next);
     }
+
+    /// <summary>
+    /// The Brückentag a gesture sets on a date: half where only half a working day is left beside the public holidays that
+    /// count on it — a half one on a working weekday, or a weekday whose share is half — else whole.
+    /// </summary>
+    private static DayPart EmployerDayTaking(DateOnly date, PlanFacts facts) =>
+        Day(date, facts).BesidePublicHolidays == WorkShare.Half ? DayPart.Half : DayPart.Whole;
 
     /// <summary>Sets the booking of every bookable date from the first to the last; a date that cannot be booked keeps its own.</summary>
     private static PlanChange SetBookings(PlanFacts facts, DateOnly first, DateOnly last, DayPart? after)
@@ -252,14 +264,15 @@ public sealed class PlanRules : IPlanRules
         return PlanChange.OfBookings(changes);
     }
 
-    /// <summary>Removes every Brückentag from the first date to the last, or sets each Monday–Friday date's whole.</summary>
-    private static PlanChange SetEmployerDays(PlanFacts facts, DateOnly first, DateOnly last, DayPart? after)
+    /// <summary>Removes every Brückentag from the first date to the last, or sets each Monday–Friday date's to the one it takes.</summary>
+    private static PlanChange SetEmployerDays(PlanFacts facts, DateOnly first, DateOnly last, bool erase)
     {
         var changes = new List<EmployerDayChange>();
         for (var date = first; date <= last; date = date.AddDays(1))
         {
             var before = facts.Plan.EmployerDayOn(date);
-            if (before != after && (after is null || date.IsMondayToFriday()))
+            DayPart? after = erase ? null : EmployerDayTaking(date, facts);
+            if (before != after && (erase || date.IsMondayToFriday()))
             {
                 changes.Add(new EmployerDayChange(date, before, after));
             }
@@ -343,6 +356,9 @@ public sealed class PlanRules : IPlanRules
     private sealed record DayShare(DateOnly Date, WorkShare Weekday, DayOff Off)
     {
         public WorkShare Share { get; } = Weekday.Less(Off.Takes);
+
+        /// <summary>The work share the public holidays that count leave, whatever the Brückentag takes.</summary>
+        public WorkShare BesidePublicHolidays => Weekday.Less(Off.PublicHolidayTakes);
 
         public bool OffByDayOff => Weekday != WorkShare.None && Share == WorkShare.None;
 
