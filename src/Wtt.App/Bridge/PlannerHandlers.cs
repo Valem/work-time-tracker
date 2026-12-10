@@ -6,9 +6,9 @@ using static Wtt.App.Bridge.BridgeValues;
 namespace Wtt.App.Bridge;
 
 /// <summary>
-/// Answers the year planner's messages from the holiday planner; the host keeps nothing between them. Showing a year and
-/// saving a canton for one are needs for that year's public holidays, passed on before the answer, so a load they start
-/// already shows in it.
+/// Answers the year planner's messages from the holiday planner; the host keeps nothing between them. Showing a year needs
+/// the public holidays of that year and of the year before, whose left the carry-over proposes; saving a canton for a year
+/// needs that year's. Each need is passed on before the answer, so a load it starts already shows in it.
 /// </summary>
 internal sealed class PlannerHandlers(Task<AppServices> services, TimeProvider clock)
 {
@@ -16,7 +16,7 @@ internal sealed class PlannerHandlers(Task<AppServices> services, TimeProvider c
     {
         var year = Year(request.Year ?? clock.GetLocalNow().LocalDate().Year);
         var app = await services;
-        await app.Needs.NeedAsync(PlanSettings.StartOf(year), new DateOnly(year, 12, 31));
+        await app.Needs.NeedAsync(PlanSettings.StartOf(year - 1), new DateOnly(year, 12, 31));
         return PlanViews.Year(await app.Planner.GetYearAsync(year), clock.LocalTimeZone);
     }
 
@@ -24,21 +24,21 @@ internal sealed class PlannerHandlers(Task<AppServices> services, TimeProvider c
     {
         var (anchor, to) = (Date(request.Anchor), Date(request.To));
         var app = await services;
-        return PlanViews.Preview(await app.Planner.PreviewAsync(request.Year, anchor, to), anchor, to);
+        return PlanViews.Preview(await app.Planner.PreviewAsync(request.Year, anchor, to, PlanViews.LayerOf(request.Layer)), anchor, to);
     }
 
     public async Task<EditView> DragAsync(DragRequest request)
     {
         var (anchor, to) = (Date(request.Anchor), Date(request.To));
         var app = await services;
-        return PlanViews.Edit(await app.Planner.DragAsync(request.Year, anchor, to), clock.LocalTimeZone);
+        return PlanViews.Edit(await app.Planner.DragAsync(request.Year, anchor, to, PlanViews.LayerOf(request.Layer)), clock.LocalTimeZone);
     }
 
     public async Task<EditView> ClickAsync(ClickRequest request)
     {
         var date = Date(request.Date);
         var app = await services;
-        return PlanViews.Edit(await app.Planner.ClickAsync(request.Year, date), clock.LocalTimeZone);
+        return PlanViews.Edit(await app.Planner.ClickAsync(request.Year, date, PlanViews.LayerOf(request.Layer)), clock.LocalTimeZone);
     }
 
     public async Task<EditView> TickAsync(TickRequest request)
@@ -54,6 +54,14 @@ internal sealed class PlannerHandlers(Task<AppServices> services, TimeProvider c
         var reverse = PlanViews.Change(request);
         var app = await services;
         return PlanViews.Year(await app.Planner.RestoreAsync(request.Year, reverse), clock.LocalTimeZone);
+    }
+
+    /// <summary>Books the suggestion as the year answer listed it, or refuses with suggestionGone where it is not listed any more.</summary>
+    public async Task<EditView> BookSuggestionAsync(SuggestionRequest request)
+    {
+        var (from, to) = (Date(request.From), Date(request.To));
+        var app = await services;
+        return PlanViews.Edit(await app.Planner.BookSuggestionAsync(request.Year, from, to), clock.LocalTimeZone);
     }
 
     public async Task<PlannerSettingsView> SettingsAsync(PlannerSettingsRequest request)

@@ -88,7 +88,7 @@ public sealed class SettingsInForceRule
     }
 
     private static SettingsInput Input(int pensum, string free = "", decimal? yearlyDays = null, Canton? canton = null) =>
-        new(pensum, Week(free), yearlyDays is { } days ? Days(days) : null, canton);
+        new(pensum, Week(free), yearlyDays is { } days ? Days(days) : null, canton, CarryOver: null);
 
     private static async Task<string> InForceAsync(SqlitePlanStore plans, string date)
     {

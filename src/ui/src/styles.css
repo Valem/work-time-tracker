@@ -382,12 +382,12 @@ main[data-screen="week"] {
   overflow-wrap: anywhere;
 }
 
-.day-mark[data-kind="holiday"] {
+.day-mark[data-kind="booked"] {
   background: var(--holiday);
   color: var(--holiday-text);
 }
 
-.day-mark[data-kind="halfHoliday"] {
+.day-mark[data-kind="halfBooked"] {
   background: linear-gradient(90deg, var(--holiday) 50%, var(--plan-cell) 50%);
   color: var(--text);
 }
@@ -402,7 +402,7 @@ main[data-screen="week"] {
   color: var(--text);
 }
 
-.day-mark[data-kind="freeDay"] {
+.day-mark[data-kind="freeWeekday"] {
   background: repeating-linear-gradient(135deg, var(--plan-free-a) 0 3px, var(--plan-free-b) 3px 6px);
   color: var(--plan-free-text);
 }
@@ -1381,7 +1381,7 @@ input {
   color: var(--plan-weekend-text);
 }
 
-.plan-day[data-kind="freeDay"] {
+.plan-day[data-kind="freeWeekday"] {
   background: repeating-linear-gradient(135deg, var(--plan-free-a) 0 3px, var(--plan-free-b) 3px 6px);
   color: var(--plan-free-text);
 }
@@ -1427,7 +1427,7 @@ input {
   box-shadow: inset 3px 0 0 var(--holiday), inset 0 0 0 2px var(--text);
 }
 
-.plan-day[data-bridge]::after {
+.plan-day[data-tip]::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -1511,7 +1511,7 @@ input {
   background: var(--plan-weekend);
 }
 
-.plan-legend .bridge::before {
+.plan-legend .tip::before {
   width: 0.45rem;
   height: 0.45rem;
   vertical-align: 0.05rem;

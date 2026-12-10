@@ -13,11 +13,12 @@ internal enum CliCommand
     Holidays,
     ImportHolidays,
     Plan,
+    Calendar,
 }
 
 /// <param name="EventFile">import-xml: the file of Windows event XML to import.</param>
 /// <param name="User">import-xml: the account whose sessions count.</param>
-/// <param name="Planning">holidays, import-holidays and plan: what they ask for.</param>
+/// <param name="Planning">holidays, import-holidays, plan and calendar: what they ask for.</param>
 internal sealed partial record CliOptions(
     CliCommand Command,
     string? DatabasePath,
@@ -44,6 +45,7 @@ internal sealed partial record CliOptions(
             "holidays" => CliCommand.Holidays,
             "import-holidays" => CliCommand.ImportHolidays,
             "plan" => CliCommand.Plan,
+            "calendar" => CliCommand.Calendar,
             "help" or "--help" or "-h" or "/?" => CliCommand.Help,
             _ => null,
         };
@@ -53,7 +55,7 @@ internal sealed partial record CliOptions(
             return false;
         }
 
-        if (command is CliCommand.Holidays or CliCommand.ImportHolidays or CliCommand.Plan)
+        if (command is CliCommand.Holidays or CliCommand.ImportHolidays or CliCommand.Plan or CliCommand.Calendar)
         {
             if (!PlanningOptions.TryParse(command.Value, args[1..], out var planning, out var databasePath, out error))
             {

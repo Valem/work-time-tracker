@@ -28,7 +28,10 @@ internal static class PlanPrinter
         }
     }
 
-    /// <summary>«Mein Jahr», the load state, the counts and the dates listed — by default each one booked, with a public holiday or a bridge day.</summary>
+    /// <summary>
+    /// «Mein Jahr», the load state, the counts — the carry-over among them where it is not 0 or is typed — and the dates
+    /// listed: by default each one booked, with a public holiday, a Brückentag or a Tipp («bridge day»).
+    /// </summary>
     public static void PrintPlan(YearPlan plan, SettingsView settings, IReadOnlyList<DayStatus>? days, TextWriter output)
     {
         output.WriteLine($"Plan {plan.Year}, today {Day(plan.Today)}");
@@ -41,7 +44,7 @@ internal static class PlanPrinter
         }
 
         var counts = plan.Counts;
-        output.WriteLine($"Yearly {counts.Yearly}  taken {counts.Taken}  planned {counts.Planned}  left {counts.Left}");
+        output.WriteLine($"Yearly {counts.Yearly}{CarriedOver(plan.CarryOver)}  taken {counts.Taken}  planned {counts.Planned}  left {counts.Left}");
         output.WriteLine();
 
         var listed = days ?? [.. plan.Months.SelectMany(month => month.Days).Select(day => day.Status)
@@ -60,6 +63,30 @@ internal static class PlanPrinter
         }
     }
 
+    /// <summary>The year's suggestions from today on, best first, each with its days off and its cost.</summary>
+    public static void PrintSuggestions(YearPlan plan, TextWriter output)
+    {
+        if (plan.Suggestions.Count == 0)
+        {
+            output.WriteLine($"Suggestions {plan.Year}: none");
+            return;
+        }
+
+        output.WriteLine($"Suggestions {plan.Year}, best first:");
+        foreach (var suggestion in plan.Suggestions)
+        {
+            output.WriteLine($"  {Day(suggestion.From)}..{Day(suggestion.To)}  {suggestion.DaysOff} days off for {suggestion.Cost}");
+        }
+    }
+
+    public static void PrintCalendarEntries(IReadOnlyList<CalendarEntry> entries, TextWriter output)
+    {
+        foreach (var entry in entries)
+        {
+            output.WriteLine($"  {Day(entry.From)}..{Day(entry.To)}  {(entry.Half ? "half day" : "whole days")}");
+        }
+    }
+
     public static string Describe(PlanEdit edit)
     {
         var what = edit.Kind switch
@@ -70,11 +97,15 @@ internal static class PlanPrinter
             EditKind.Removed => "removed",
             EditKind.Ticked => "ticked",
             EditKind.Unticked => "unticked",
+            EditKind.Set => "Brückentage set",
+            EditKind.SetWhole => "Brückentag set whole",
+            EditKind.SetHalf => "Brückentag set half",
             _ => "nothing changed",
         };
         var dates = edit.From is { } from && edit.To is { } to && from != to ? $" {from:yyyy-MM-dd} to {to:yyyy-MM-dd}" : string.Empty;
         var change = edit.Change.Value > 0 ? $"+{edit.Change}" : edit.Change.ToString();
-        return $"{what}{dates}, {change} → yearly {edit.Year.Counts.Yearly}  taken {edit.Year.Counts.Taken}  planned {edit.Year.Counts.Planned}  left {edit.Year.Counts.Left}";
+        var counts = edit.Year.Counts;
+        return $"{what}{dates}, {change} → yearly {counts.Yearly}{CarriedOver(edit.Year.CarryOver)}  taken {counts.Taken}  planned {counts.Planned}  left {counts.Left}";
     }
 
     /// <summary>The camel-case code the bridge names a refusal or a load failure by.</summary>
@@ -93,8 +124,15 @@ internal static class PlanPrinter
             .Select(group => $"{string.Join(" ", group.Select(entry => entry.day))} {(group.Key switch { WorkShare.Whole => "working", WorkShare.Half => "half", _ => "free" })}");
         var yearly = settings.YearlyDays is { } days ? $"{days}" : $"{settings.PrefilledYearlyDays} (prefilled)";
         var canton = settings.Canton is { } code ? code.ToString() : "none";
-        return $"Mein Jahr {settings.Year}: Pensum {settings.Pensum} %, {string.Join(", ", shares)}, yearly days {yearly}, canton {canton}";
+        var carryOver = settings.CarryOver.Typed is { } typed ? $", carry-over {typed} typed (proposal {settings.CarryOver.Proposal})" : string.Empty;
+        return $"Mein Jahr {settings.Year}: Pensum {settings.Pensum} %, {string.Join(", ", shares)}, yearly days {yearly}, canton {canton}{carryOver}";
     }
+
+    /// <summary>«Übertrag» beside yearly: nothing while it is 0 and not typed, as the app hides it.</summary>
+    private static string CarriedOver(CarryOver carryOver) =>
+        carryOver.Amount == HalfDays.Zero && !carryOver.Typed
+            ? string.Empty
+            : $"  carried over {carryOver.Amount} ({(carryOver.Typed ? "typed" : carryOver.Provisional ? "proposed, provisional" : "proposed")})";
 
     private static string Load(SettingsView settings, LoadState load)
     {

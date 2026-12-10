@@ -46,15 +46,18 @@ function draftOf(settings: PlannerSettingsView, words: Words): Draft {
   };
 }
 
-/** The draft as the host reads it, or null when the Pensum or the yearly days do not read as numbers. */
-function inputOf(year: number, draft: Draft, words: Words): PlannerSettingsInput | null {
+/**
+ * The draft as the host reads it, or null when the Pensum or the yearly days do not read as numbers. The carry-over goes
+ * back as the host gave it: a typed number stays typed, none keeps the proposal.
+ */
+function inputOf(year: number, draft: Draft, carryOver: number | null, words: Words): PlannerSettingsInput | null {
   const pensum = words.formats.readWhole(draft.pensum);
   const yearlyDays = draft.yearlyDays.trim() === '' ? null : words.formats.readHalfDays(draft.yearlyDays);
   if (pensum === null || (draft.yearlyDays.trim() !== '' && yearlyDays === null)) {
     return null;
   }
 
-  return { year, pensum, weekdays: [...draft.weekdays], yearlyDays, canton: draft.canton };
+  return { year, pensum, weekdays: [...draft.weekdays], carryOver, yearlyDays, canton: draft.canton };
 }
 
 /**
@@ -109,7 +112,7 @@ export function MyYear({ year, revision, load, onClose, onChanged, onTick }: MyY
 
   const save = async (event: Event): Promise<void> => {
     event.preventDefault();
-    const input = inputOf(year, draft, words);
+    const input = inputOf(year, draft, settings.carryOver.typed, words);
     if (input === null) {
       setOutcome({ kind: 'unreadable' });
       return;

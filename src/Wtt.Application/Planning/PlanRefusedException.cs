@@ -14,8 +14,14 @@ public enum PlanRefusal
     /// <summary>A reload while no canton is chosen.</summary>
     NoCanton,
 
-    /// <summary>A Pensum, yearly days or weekday share outside what «Mein Jahr» takes.</summary>
+    /// <summary>
+    /// A Pensum, yearly days, weekday share or typed carry-over outside what «Mein Jahr» takes; a restore of too many dates,
+    /// of one twice, or setting a Brückentag on a Saturday or Sunday.
+    /// </summary>
     ValueOutOfRange,
+
+    /// <summary>The stretch to book is not among the year's suggestions any more.</summary>
+    SuggestionGone,
 }
 
 /// <summary>The planner refused a request and changed nothing.</summary>

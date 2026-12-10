@@ -81,11 +81,13 @@ export interface Language {
   readonly segments: Readonly<Record<SegmentKind, string>>;
   /** What counts on a day of the week, beside its times; a public holiday's with the names of those that count. */
   readonly marks: {
-    readonly holiday: string;
-    readonly halfHoliday: string;
+    readonly booked: string;
+    readonly halfBooked: string;
     readonly publicHoliday: (names: readonly string[]) => string;
     readonly halfPublicHoliday: (names: readonly string[]) => string;
-    readonly freeDay: string;
+    readonly employerDay: string;
+    readonly halfEmployerDay: string;
+    readonly freeWeekday: string;
   };
   readonly planner: Planner;
   readonly myYear: MyYear;
@@ -170,9 +172,10 @@ export interface Planner {
   readonly countsNothing: string;
   readonly offered: (name: string) => string;
   readonly granted: (name: string) => string;
-  readonly bridge: string;
+  /** One holiday day here joins days off. */
+  readonly tip: string;
   readonly today: string;
-  /** What a click on the day would change: its booking, or nothing. */
+  /** What a click on the day would change: its booking or its Brückentag, or nothing. */
   readonly onClick: Readonly<Record<ClickOutcome, string>>;
   readonly dayTitle: (day: string, parts: readonly string[]) => string;
   readonly legend: {
@@ -182,7 +185,7 @@ export interface Planner {
     readonly offered: string;
     readonly freeDay: string;
     readonly weekend: string;
-    readonly bridge: string;
+    readonly tip: string;
   };
   /** A change of days, its size already formatted, the change in half days given for the plural: 1 Tag, 6 Tage. */
   readonly days: (amount: string, halfDays: number) => string;

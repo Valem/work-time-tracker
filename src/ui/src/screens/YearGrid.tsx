@@ -235,8 +235,8 @@ function titleOf(day: PlanDay, words: Words): string {
     parts.push(holiday.ticked ? planner.granted(holiday.name) : planner.offered(holiday.name));
   }
 
-  if (day.bridge) {
-    parts.push(planner.bridge);
+  if (day.tip) {
+    parts.push(planner.tip);
   }
 
   if (day.today) {
@@ -271,7 +271,7 @@ function DayCell({ day, words, focused, previewed }: DayCellProps) {
       data-counted={day.counted}
       data-stale={(day.booking !== null && day.counted === 0) || undefined}
       data-offered={offered || undefined}
-      data-bridge={day.bridge || undefined}
+      data-tip={day.tip || undefined}
       data-past={day.past || undefined}
       data-today={day.today || undefined}
       data-click={day.onClick}

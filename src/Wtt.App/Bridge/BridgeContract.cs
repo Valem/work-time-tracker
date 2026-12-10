@@ -21,7 +21,8 @@ public enum RefusalCode
 
     /// <summary>
     /// A time or duration below 0:00 or over 24:00, a lunch window ending after 23:59; a Pensum outside 1–100, yearly days
-    /// outside 0–366, or a restore of more than 366 days or of one day twice.
+    /// outside 0–366, a typed carry-over outside −366…366 days, or a restore of more than 366 days, of one day twice or
+    /// setting a Brückentag on a Saturday or Sunday.
     /// </summary>
     ValueOutOfRange,
     NotWholeMinutes,
@@ -43,6 +44,9 @@ public enum RefusalCode
 
     /// <summary>A reload while no canton is chosen for the year.</summary>
     NoCanton,
+
+    /// <summary>The stretch to book is not among the year's suggestions any more; nothing was booked.</summary>
+    SuggestionGone,
 }
 
 /// <summary>What the UI sends: an id it chose, one of the message types and that type's payload.</summary>
@@ -85,6 +89,7 @@ public static class BridgeContract
         BridgeRoute.For<ClickRequest, EditView>("planner.click", handlers => handlers.Planner.ClickAsync),
         BridgeRoute.For<TickRequest, EditView>("planner.tick", handlers => handlers.Planner.TickAsync),
         BridgeRoute.For<RestoreRequest, YearView>("planner.restore", handlers => handlers.Planner.RestoreAsync),
+        BridgeRoute.For<SuggestionRequest, EditView>("planner.suggestion.book", handlers => handlers.Planner.BookSuggestionAsync),
         BridgeRoute.For<PlannerSettingsRequest, PlannerSettingsView>("planner.settings.get", handlers => handlers.Planner.SettingsAsync),
         BridgeRoute.For<PlannerSettingsInput, PlannerSettingsView>("planner.settings.save", handlers => handlers.Planner.SaveSettingsAsync),
         BridgeRoute.For<ReloadRequest, HolidayLoadView>("planner.reload", handlers => handlers.Planner.ReloadAsync),

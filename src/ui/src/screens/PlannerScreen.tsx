@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, refusalCodeOf } from '../bridge/client';
-import type { EditView, MonthLayout, Part, PreviewView, RefusalCode, RestoreRequest, YearCounts, YearView } from '../bridge/contract';
+import type { EditView, Part, PreviewView, RefusalCode, RestoreRequest, YearCounts, YearLayout, YearView } from '../bridge/contract';
 import { useWords, type Words } from '../locale/context';
 import { LoadLine } from './LoadLine';
 import { MyYear } from './MyYear';
@@ -41,6 +41,9 @@ function editText(edit: EditView, words: Words): string {
       return planner.edits.ticked(edit.holiday ?? words.language.empty, formats.date(from));
     case 'unticked':
       return planner.edits.unticked(edit.holiday ?? words.language.empty, formats.date(from));
+    case 'set':
+    case 'setWhole':
+    case 'setHalf':
     case 'nothing':
       return '';
   }
@@ -105,7 +108,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
   const previewTo = (anchor: string, to: string): void => {
     const current = drag.current;
     const sent = ++previewsSent.current;
-    ask('planner.preview', { year: view.year, anchor, to }).then(
+    ask('planner.preview', { year: view.year, anchor, to, layer: 'bookings' }).then(
       (answer) => {
         if (current === drag.current && sent > previewShown.current) {
           previewShown.current = sent;
@@ -141,7 +144,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
     planner.refresh();
   };
 
-  const chooseLayout = (layout: MonthLayout): void => {
+  const chooseLayout = (layout: YearLayout): void => {
     ask('planner.layout.save', { layout }).then(
       (answer) => planner.showLayout(answer.layout),
       (failure: unknown) => refused(refusalCodeOf(failure)),
@@ -176,12 +179,12 @@ export function PlannerScreen({ tick }: { tick: number }) {
           onPreview={previewTo}
           onDrag={(anchor, to) => {
             endDrag();
-            sendEdit(() => ask('planner.drag', { year: view.year, anchor, to }));
+            sendEdit(() => ask('planner.drag', { year: view.year, anchor, to, layer: 'bookings' }));
           }}
           onDragDropped={endDrag}
           onClick={(date) => {
             endDrag();
-            sendEdit(() => ask('planner.click', { year: view.year, date }));
+            sendEdit(() => ask('planner.click', { year: view.year, date, layer: 'bookings' }));
           }}
         />
         <Legend words={words} />
@@ -196,7 +199,7 @@ interface CountsBarProps {
   readonly preview: PreviewView | null;
   readonly myYearOpen: boolean;
   readonly onYear: (year: number | null) => void;
-  readonly onLayout: (layout: MonthLayout) => void;
+  readonly onLayout: (layout: YearLayout) => void;
   readonly onMyYear: () => void;
 }
 
@@ -289,7 +292,7 @@ function Legend({ words }: { words: Words }) {
       <li class="offered">{legend.offered}</li>
       <li class="free-day">{legend.freeDay}</li>
       <li class="weekend">{legend.weekend}</li>
-      <li class="bridge">{legend.bridge}</li>
+      <li class="tip">{legend.tip}</li>
     </ul>
   );
 }

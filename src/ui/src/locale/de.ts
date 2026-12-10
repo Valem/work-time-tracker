@@ -99,11 +99,13 @@ export const german: Language = {
     eveningUse,
   },
   marks: {
-    holiday: 'Ferien',
-    halfHoliday: '½ Ferien',
+    booked: 'Ferien',
+    halfBooked: '½ Ferien',
     publicHoliday: (names) => `Feiertag · ${names.join(', ')}`,
     halfPublicHoliday: (names) => `½ Feiertag · ${names.join(', ')}`,
-    freeDay: 'frei',
+    employerDay: 'Brückentag',
+    halfEmployerDay: '½ Brückentag',
+    freeWeekday: 'frei',
   },
   planner: {
     grid: (year) => `Ferienplan ${year}`,
@@ -122,7 +124,7 @@ export const german: Language = {
     kinds: {
       workday: 'Arbeitstag',
       weekend: 'Wochenende',
-      freeDay: 'freier Tag',
+      freeWeekday: 'freier Tag',
       employerDay: 'Brückentag',
       publicHoliday: 'Feiertag',
     },
@@ -132,13 +134,15 @@ export const german: Language = {
     countsNothing: 'Ferien eingetragen, zählen an diesem Tag nicht',
     offered: (name) => `${name}: nicht gewährt – gewähren unter «Mein Jahr»`,
     granted: (name) => `${name}: vom Arbeitgeber gewährt`,
-    bridge: 'Brückentag',
+    tip: 'Tipp: 1 Ferientag verbindet freie Tage',
     today: 'heute',
     onClick: {
       nothing: 'Klick ändert nichts',
       bookedWhole: 'Klick: Ferien',
       bookedHalf: 'Klick: halber Ferientag',
       removed: 'Klick: keine Ferien',
+      setWhole: 'Klick: Brückentag',
+      setHalf: 'Klick: ½ Brückentag',
     },
     dayTitle: (day, parts) => [day, ...parts].join(' · '),
     legend: {
@@ -148,7 +152,7 @@ export const german: Language = {
       offered: 'Feiertag, nicht gewährt',
       freeDay: 'freier Tag (Pensum)',
       weekend: 'Wochenende',
-      bridge: 'Brückentag: 1 Ferientag verbindet freie Tage',
+      tip: 'Tipp: 1 Ferientag verbindet freie Tage',
     },
     days: (amount, halfDays) => `${amount} ${Math.abs(halfDays) === 2 ? 'Tag' : 'Tage'}`,
     edits: {
@@ -269,5 +273,6 @@ export const german: Language = {
     dateNotInYear: 'Dieser Tag gehört nicht zum gezeigten Jahr. Nichts wurde geändert.',
     notOptionalHoliday: 'An diesem Tag gibt es keinen Feiertag zum Gewähren. Nichts wurde geändert.',
     noCanton: 'Ohne Kanton gibt es keine Feiertage zu laden. Bitte unter «Mein Jahr» einen wählen.',
+    suggestionGone: 'Diesen Vorschlag gibt es nicht mehr. Nichts wurde gebucht.',
   },
 };
