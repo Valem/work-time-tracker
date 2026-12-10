@@ -1,13 +1,15 @@
 # ADR-004: Data — one SQLite file in the person's local profile; facts stored, days derived
 
 **Status:** proposed · **Decided by:** owner (local, non-roaming, kept until uninstall; past weeks not
-frozen) · agent (format, shape) · **Introduced by:** 001-foundation · **Amended by:** 002-holiday-planner
+frozen) · agent (format, shape) · **Introduced by:** 001-foundation · **Amended by:** 002-holiday-planner,
+005-planner-suggestions
 
 ## Context
 
 Data never leaves the laptop and is readable only by its person (vision). Two processes touch it: the
 Recorder appends facts, the App reads them and saves settings, the holiday plan and the public holidays it
-loads. Days must be recomputable when a rule or a setting changes, and 002 adds the holiday plan on top.
+loads. Days must be recomputable when a rule or a setting changes; 002 adds the holiday plan on top, 005 the
+employer's days off and typed carry-over numbers.
 
 ## Decision
 
@@ -21,11 +23,12 @@ loads. Days must be recomputable when a rule or a setting changes, and 002 adds 
   older Recorder never runs on a schema it does not know.
 - **Shape:** append-only **activity facts**, each with its instant and the local UTC offset in force,
   deduplicated by source key; **coverage spans**; **lunch rules** with the date they apply from; from
-  schema 2 the **holiday plan's inputs** and the **loaded public-holiday years** (ADR-008).
+  schema 2 the **holiday plan's inputs** and the **loaded public-holiday years**, from schema 3 the **employer's
+  days off** and the **typed carry-over numbers** (ADR-008).
   **Days, weeks, day statuses and holiday counts are never stored** — always derived by the domain core.
 - **Retention:** nothing is pruned (001 K3): ~100–300 facts a day, years fit in a few MB.
 - The plan's tables sit beside the facts; facts and recording never change for them — the Recorder only
-  migrates the file to schema 2.
+  migrates the file to the current schema (3).
 
 ## Rejected alternatives
 
