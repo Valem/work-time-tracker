@@ -11,10 +11,18 @@
     -Publish publishes the app and the Recorder self-contained for win-x64 into one folder.
     -Installer also compiles installer\wtt.iss with Inno Setup into artifacts\installer\wtt-setup.exe.
 
+    -Trial tries this build on a copy of the person's own data: it takes a consistent copy of
+    %LocalAppData%\WorkTimeTracker\wtt.db with SQLite's own backup (the file opened read-only, never copied
+    as a file) into a new folder under %TEMP%\wtt-trial, writes the synthetic calendar file «Ferien 2027.ics»
+    there through wtt-cli calendar on a scratch data file of its own (concept 005, AC-1.7's plan), and starts
+    the Recorder and the app on that folder. The Recorder migrates the copy; the real file stays as it is.
+
 .EXAMPLE
     pwsh tools/run.ps1
 .EXAMPLE
     pwsh tools/run.ps1 -Data $env:TEMP\wtt-try        # a Recorder started here and the app keep their data in another folder
+.EXAMPLE
+    pwsh tools/run.ps1 -Trial                         # this build on a copy of your own data, beside a synthetic calendar file
 .EXAMPLE
     pwsh tools/run.ps1 -Installer -Version 0.2.0
 .EXAMPLE
@@ -29,13 +37,16 @@ param(
     [switch] $Installer,
     [switch] $SkipPublish,
     [string] $Version = '0.0.0',
-    [string] $PublishDir
+    [string] $PublishDir,
+    [switch] $Trial
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $appProject = Join-Path $root 'src/Wtt.App/Wtt.App.csproj'
 $recorderProject = Join-Path $root 'src/Wtt.Recorder/Wtt.Recorder.csproj'
+$cliProject = Join-Path $root 'src/Wtt.Cli/Wtt.Cli.csproj'
+$output = "bin/$Configuration/net10.0-windows"
 if (-not $PublishDir) { $PublishDir = Join-Path $root 'artifacts/publish' }
 
 function Invoke-Native {
@@ -107,15 +118,17 @@ function Build-Installer {
     Write-Host "Installer: $(Join-Path $output 'wtt-setup.exe')" -ForegroundColor Green
 }
 
-function Start-Locally {
+function Build-Locally {
     Assert-RecorderProject
     Invoke-Native 'Build Recorder' { dotnet build $recorderProject --configuration $Configuration --nologo }
     Invoke-Native 'Build app' { dotnet build $appProject --configuration $Configuration --nologo }
+}
 
-    $output = "bin/$Configuration/net10.0-windows"
-    $dataPath = if ($Data) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Data) }
-    $dataFolder = if ($dataPath) { "`"$dataPath`"" }
-    if (Test-RecorderRunning $dataPath) {
+# Starts the Recorder, unless one runs for the folder, and the app; no folder means the person's own.
+function Start-Programs {
+    param([string] $DataPath)
+    $dataFolder = if ($DataPath) { "`"$DataPath`"" }
+    if (Test-RecorderRunning $DataPath) {
         Write-Host 'The Recorder already runs in this session for this data folder.'
     }
     else {
@@ -131,7 +144,127 @@ function Start-Locally {
     Write-Host 'App started.'
 }
 
-if ($Publish -or $Installer) {
+function Start-Locally {
+    Build-Locally
+    Start-Programs $(if ($Data) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Data) })
+}
+
+# Zurich's public holidays of 2027 in OpenHolidays' answer shape — synthetic, as the rule tests' fixture lists them.
+$zurich2027Answer = @'
+[
+  {"id":"1","startDate":"2027-01-01","endDate":"2027-01-01","type":"Public","name":[{"language":"DE","text":"Neujahrstag"}],"temporalScope":"FullDay","nationwide":true},
+  {"id":"2","startDate":"2027-01-02","endDate":"2027-01-02","type":"Optional","name":[{"language":"DE","text":"Berchtoldstag"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+  {"id":"3","startDate":"2027-03-26","endDate":"2027-03-26","type":"Public","name":[{"language":"DE","text":"Karfreitag"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+  {"id":"4","startDate":"2027-03-29","endDate":"2027-03-29","type":"Public","name":[{"language":"DE","text":"Ostermontag"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+  {"id":"5","startDate":"2027-04-19","endDate":"2027-04-19","type":"Optional","name":[{"language":"DE","text":"Sechseläuten"}],"temporalScope":"HalfDay","nationwide":false,"subdivisions":[{"code":"CH-ZH-ZH"}]},
+  {"id":"6","startDate":"2027-05-01","endDate":"2027-05-01","type":"Public","name":[{"language":"DE","text":"Tag der Arbeit"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+  {"id":"7","startDate":"2027-05-06","endDate":"2027-05-06","type":"Public","name":[{"language":"DE","text":"Auffahrt"}],"temporalScope":"FullDay","nationwide":true},
+  {"id":"8","startDate":"2027-05-17","endDate":"2027-05-17","type":"Public","name":[{"language":"DE","text":"Pfingstmontag"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+  {"id":"9","startDate":"2027-08-01","endDate":"2027-08-01","type":"Public","name":[{"language":"DE","text":"Bundesfeiertag"}],"temporalScope":"FullDay","nationwide":true},
+  {"id":"10","startDate":"2027-09-13","endDate":"2027-09-13","type":"Optional","name":[{"language":"DE","text":"Knabenschiessen"}],"temporalScope":"HalfDay","nationwide":false,"subdivisions":[{"code":"CH-ZH-ZH"}]},
+  {"id":"11","startDate":"2027-09-19","endDate":"2027-09-19","type":"Public","name":[{"language":"DE","text":"Bettag"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+  {"id":"12","startDate":"2027-12-25","endDate":"2027-12-25","type":"Public","name":[{"language":"DE","text":"Weihnachten"}],"temporalScope":"FullDay","nationwide":true},
+  {"id":"13","startDate":"2027-12-26","endDate":"2027-12-26","type":"Public","name":[{"language":"DE","text":"Stephanstag"}],"temporalScope":"FullDay","nationwide":false,"subdivisions":[{"code":"CH-ZH"}]}
+]
+'@
+
+function Assert-OutsideRepository {
+    param([string] $Path)
+    $inside = [System.IO.Path]::GetFullPath($Path).StartsWith(
+        [System.IO.Path]::GetFullPath($root).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar,
+        [System.StringComparison]::OrdinalIgnoreCase)
+    if ($inside) { throw "A trial folder must lie outside the repository: $Path" }
+}
+
+# SQLite's online backup through Microsoft.Data.Sqlite as the built programs ship it: one consistent copy even while a
+# Recorder writes, the source opened read-only. Loads the assemblies from the given build output into this process.
+function Backup-DataFile {
+    param([string] $From, [string] $To, [string] $Binaries)
+    $architecture = switch ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture) {
+        'Arm64' { 'win-arm64' }
+        'X86' { 'win-x86' }
+        default { 'win-x64' }
+    }
+    [void][System.Runtime.InteropServices.NativeLibrary]::Load((Join-Path $Binaries "runtimes/$architecture/native/e_sqlite3.dll"))
+    foreach ($assembly in 'SQLitePCLRaw.core', 'SQLitePCLRaw.provider.e_sqlite3', 'SQLitePCLRaw.batteries_v2', 'Microsoft.Data.Sqlite') {
+        Add-Type -Path (Join-Path $Binaries "$assembly.dll")
+    }
+
+    $connectionTo = {
+        param([string] $Path, [Microsoft.Data.Sqlite.SqliteOpenMode] $Mode)
+        # PowerShell sets a connection-string builder's properties as dictionary keys: the keywords themselves, then.
+        $builder = [Microsoft.Data.Sqlite.SqliteConnectionStringBuilder]::new()
+        $builder['Data Source'] = $Path
+        $builder['Mode'] = $Mode
+        $builder['Pooling'] = $false
+        $builder['Default Timeout'] = 30
+        [Microsoft.Data.Sqlite.SqliteConnection]::new($builder.ToString())
+    }
+    $source = & $connectionTo $From ([Microsoft.Data.Sqlite.SqliteOpenMode]::ReadOnly)
+    $copy = & $connectionTo $To ([Microsoft.Data.Sqlite.SqliteOpenMode]::ReadWriteCreate)
+    try {
+        $source.Open()
+        $copy.Open()
+        $source.BackupDatabase($copy)
+    }
+    finally {
+        $copy.Dispose()
+        $source.Dispose()
+    }
+}
+
+# AC-1.7's plan on a scratch data file of its own, never on the copy of real data, written as «Ferien 2027.ics».
+function Write-TrialCalendar {
+    param([string] $Folder, [string] $Cli)
+    $scratch = Join-Path $env:TEMP "wtt-trial/calendar-$([Guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    try {
+        $answer = Join-Path $scratch 'zh2027.json'
+        $scratchDb = Join-Path $scratch 'calendar.db'
+        $calendarFile = Join-Path $Folder 'Ferien 2027.ics'
+        Set-Content -LiteralPath $answer -Value $zurich2027Answer -Encoding utf8NoBOM
+        Invoke-Native 'Store synthetic ZH 2027 public holidays' {
+            dotnet $Cli import-holidays $answer --canton ZH --year 2027 --db $scratchDb
+        }
+        Invoke-Native 'Book the calendar file''s plan' {
+            dotnet $Cli plan --db $scratchDb --year 2027 --today 2027-01-04 --pensum 100 --canton ZH `
+                --drag 2027-03-30..2027-04-02 --click 2027-04-05 --tick 2027-04-19:half --click 2027-04-19 `
+                --click 2027-05-05 --click 2027-05-07
+        }
+        Invoke-Native 'Write Ferien 2027.ics' {
+            dotnet $Cli calendar --db $scratchDb --year 2027 --today 2027-01-04 --out $calendarFile
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Start-Trial {
+    if ($Data -or $Publish -or $Installer) { throw '-Trial chooses its own data folder; it cannot be combined with -Data, -Publish or -Installer.' }
+    $ownDataFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WorkTimeTracker/wtt.db'
+    if (-not (Test-Path -LiteralPath $ownDataFile -PathType Leaf)) { throw "There is no data file to try: $ownDataFile" }
+    $trialFolder = Join-Path $env:TEMP "wtt-trial/$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    Assert-OutsideRepository $trialFolder
+
+    Build-Locally
+    Invoke-Native 'Build wtt-cli' { dotnet build $cliProject --configuration $Configuration --nologo }
+    $cliOutput = Join-Path $root "src/Wtt.Cli/$output"
+
+    New-Item -ItemType Directory -Path $trialFolder | Out-Null
+    Write-Host "==> Copy the data file with SQLite's backup into $trialFolder" -ForegroundColor Cyan
+    Backup-DataFile -From $ownDataFile -To (Join-Path $trialFolder 'wtt.db') -Binaries $cliOutput
+    Write-TrialCalendar -Folder $trialFolder -Cli (Join-Path $cliOutput 'wtt-cli.dll')
+
+    Start-Programs $trialFolder
+    Write-Host "Trial folder: $trialFolder — the data file copy, «Ferien 2027.ics» to import into Outlook." -ForegroundColor Green
+    Write-Host "Your own data file was only read: $ownDataFile"
+}
+
+if ($Trial) {
+    Start-Trial
+}
+elseif ($Publish -or $Installer) {
     if (-not $SkipPublish) { Publish-Programs }
     if ($Installer) { Build-Installer }
 }
