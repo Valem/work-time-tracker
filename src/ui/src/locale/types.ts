@@ -183,15 +183,35 @@ export interface Planner {
   readonly today: string;
   /** What a click on the day would change: its booking or its Brückentag, or nothing. */
   readonly onClick: Readonly<Record<ClickOutcome, string>>;
+  /** What a click on the day would change while «Brückentage eintragen» is on. */
+  readonly onEmployerClick: Readonly<Record<ClickOutcome, string>>;
   readonly dayTitle: (day: string, parts: readonly string[]) => string;
   readonly legend: {
     readonly holiday: string;
     readonly halfHoliday: string;
     readonly publicHoliday: string;
+    readonly employerDay: string;
     readonly offered: string;
     readonly freeDay: string;
     readonly weekend: string;
     readonly tip: string;
+  };
+  /** «Brückentage eintragen»: the switch, the banner while it is on, and the message after each of its changes. */
+  readonly entry: {
+    readonly start: string;
+    readonly heading: string;
+    readonly instruction: string;
+    /** While dragging: the dates covered and how many Brückentage the drag sets, or removes. */
+    readonly live: (span: string, dates: number, removing: boolean) => string;
+    readonly done: string;
+    readonly doneHint: string;
+    readonly edits: {
+      readonly set: (span: string) => string;
+      readonly setWhole: (date: string) => string;
+      readonly setHalf: (date: string) => string;
+      /** Removed from one date, or from the dates of a drag. */
+      readonly removed: (span: string, oneDate: boolean) => string;
+    };
   };
   /** A change of days, its size already formatted, the change in half days given for the plural: 1 Tag, 6 Tage. */
   readonly days: (amount: string, halfDays: number) => string;

@@ -33,6 +33,8 @@
   --erase-b: #e7aa9e;
   --erase-text: #6b2318;
   --taken: #1f5f8b;
+  --employer: #a383d6;
+  --employer-soft: #f1ecf9;
   --radius: 8px;
   font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
@@ -72,6 +74,8 @@
     --erase-b: #3a2522;
     --erase-text: #f3c4bb;
     --taken: #3d7fb0;
+    --employer: #6f55a0;
+    --employer-soft: #2b2537;
   }
 }
 
@@ -1525,6 +1529,143 @@ input {
   vertical-align: 0.05rem;
   border-radius: 50%;
   background: var(--work);
+}
+
+/* Brückentage: their marks in year and week, «Brückentage eintragen», and both in a contrast theme. A half Brückentag
+   takes the left half of its cell, beside a half booking on the right; beside a half public holiday it takes the right. */
+
+.plan-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.plan-head .load-line {
+  flex: 1 1 auto;
+}
+
+.entry-start {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.entry-banner {
+  display: flex;
+  flex: 1 1 40rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.9rem;
+  background: var(--employer-soft);
+  border: 1px solid var(--employer);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+
+.entry-instruction {
+  flex: 1 1 20rem;
+}
+
+.entry-live {
+  min-width: 12rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-done {
+  padding: 0.3rem 1.1rem;
+}
+
+.year-grid[data-layer="employerDays"] {
+  outline: 2px solid var(--employer);
+  outline-offset: 3px;
+  border-radius: var(--radius);
+}
+
+.plan-day[data-kind="employerDay"]:not([data-preview]) {
+  background: var(--employer);
+  color: var(--text);
+}
+
+.plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]) {
+  background: linear-gradient(90deg, var(--employer) 50%, var(--plan-cell) 50%);
+}
+
+.plan-day[data-kind="employerDay"][data-employer="half"][data-counted="1"]:not([data-preview]) {
+  background: linear-gradient(90deg, var(--employer) 50%, var(--holiday) 50%);
+}
+
+.plan-day[data-public="half"][data-employer="half"]:not([data-preview]) {
+  background: linear-gradient(90deg, var(--public) 50%, var(--employer) 50%);
+}
+
+.year-grid[data-layer="employerDays"] .plan-day[data-preview="book"] {
+  background: var(--employer);
+  color: var(--text);
+  outline: 2px dashed var(--text);
+  outline-offset: -3px;
+}
+
+.plan-legend .employer-day::before {
+  background: var(--employer);
+}
+
+.day-mark[data-kind="employerDay"] {
+  background: var(--employer);
+  color: var(--text);
+}
+
+.day-mark[data-kind="halfEmployerDay"] {
+  background: linear-gradient(90deg, var(--employer) 50%, var(--plan-cell) 50%);
+  color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .plan-day[data-kind="employerDay"],
+  .plan-day[data-tip]::after,
+  .plan-legend .employer-day::before,
+  .plan-legend .tip::before,
+  .day-mark[data-kind="employerDay"],
+  .day-mark[data-kind="halfEmployerDay"] {
+    forced-color-adjust: none;
+  }
+
+  .plan-day[data-kind="employerDay"]:not([data-preview]),
+  .plan-legend .employer-day::before,
+  .day-mark[data-kind="employerDay"] {
+    background: Mark;
+    color: MarkText;
+  }
+
+  .plan-day[data-employer="half"]:not([data-preview]):not(:focus-visible),
+  .day-mark[data-kind="halfEmployerDay"] {
+    outline: 2px dashed Mark;
+    outline-offset: -2px;
+  }
+
+  .plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]),
+  .day-mark[data-kind="halfEmployerDay"] {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .plan-day[data-kind="employerDay"][data-employer="half"][data-counted="1"]:not([data-preview]) {
+    background: linear-gradient(90deg, Canvas 50%, Highlight 50%);
+  }
+
+  .plan-day[data-tip]::after,
+  .plan-legend .tip::before {
+    background: LinkText;
+  }
+
+  .year-grid[data-layer="employerDays"] .plan-day[data-preview="book"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline-color: HighlightText;
+  }
 }
 
 .toast {

@@ -148,15 +148,42 @@ export const german: Language = {
       setWhole: 'Klick: Brückentag',
       setHalf: 'Klick: ½ Brückentag',
     },
+    onEmployerClick: {
+      nothing: 'Klick ändert nichts',
+      bookedWhole: 'Klick: Ferien',
+      bookedHalf: 'Klick: halber Ferientag',
+      removed: 'Klick: kein Brückentag',
+      setWhole: 'Klick: Brückentag',
+      setHalf: 'Klick: ½ Brückentag',
+    },
     dayTitle: (day, parts) => [day, ...parts].join(' · '),
     legend: {
       holiday: 'Ferien',
       halfHoliday: 'halber Ferientag',
       publicHoliday: 'Feiertag',
+      employerDay: 'Brückentag (vom Arbeitgeber)',
       offered: 'Feiertag, nicht gewährt',
       freeDay: 'freier Tag (Pensum)',
       weekend: 'Wochenende',
       tip: 'Tipp: 1 Ferientag verbindet freie Tage',
+    },
+    entry: {
+      start: 'Brückentage eintragen',
+      heading: 'Brückentage eintragen',
+      instruction:
+        'Klick auf einen Tag: Brückentag → ½ Brückentag → keiner. Ziehen setzt mehrere, ab einem Brückentag entfernt es sie. Ferien bleiben, wie sie sind.',
+      live: (span, dates, removing) =>
+        dates === 0
+          ? `${span}: keine Änderung`
+          : `${span}: ${dates} ${dates === 1 ? 'Brückentag' : 'Brückentage'} ${removing ? 'entfernen' : 'setzen'}`,
+      done: 'Fertig',
+      doneHint: 'Fertig: Klicks tragen wieder Ferien ein (Esc)',
+      edits: {
+        set: (span) => `Brückentage ${span} eingetragen.`,
+        setWhole: (date) => `${date}: Brückentag.`,
+        setHalf: (date) => `${date}: ½ Brückentag.`,
+        removed: (span, oneDate) => (oneDate ? `${span}: kein Brückentag mehr.` : `Brückentage ${span} entfernt.`),
+      },
     },
     days: (amount, halfDays) => `${amount} ${Math.abs(halfDays) === 2 ? 'Tag' : 'Tage'}`,
     edits: {

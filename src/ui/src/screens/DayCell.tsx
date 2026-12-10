@@ -1,4 +1,4 @@
-import type { PlanDay } from '../bridge/contract';
+import type { Layer, PlanDay } from '../bridge/contract';
 import type { Words } from '../locale/context';
 
 /** The names on a date: of the public holidays that count, then of those offered, each once. */
@@ -7,18 +7,39 @@ function namesOn(day: PlanDay): string[] {
   return [...new Set(ordered.map((holiday) => holiday.name))];
 }
 
-/** Everything the day's title says: what it is, what is booked and counts, the holidays on it, and what a click does. */
-function titleOf(day: PlanDay, words: Words): string {
+/** «Brückentag» or «½ Brückentag» for the date's Brückentag; null where it has none. */
+function employerDayText(day: PlanDay, words: Words): string | null {
+  const { marks } = words.language;
+  switch (day.employerDay) {
+    case 'whole':
+      return marks.employerDay;
+    case 'half':
+      return marks.halfEmployerDay;
+    case null:
+      return null;
+  }
+}
+
+/**
+ * Everything the day's title says: what it is, its Brückentag, what is booked and counts, the holidays on it, and what a
+ * click does in the layer the gestures change.
+ */
+function titleOf(day: PlanDay, words: Words, layer: Layer): string {
   const { planner, marks } = words.language;
   const byItself = [...new Set(day.publicHolidays.filter((holiday) => holiday.counts && !holiday.offered).map((holiday) => holiday.name))];
   const half = day.publicHolidayShare === 'half';
+  const employerDay = employerDayText(day, words);
   const parts: string[] = [];
   if (day.kind === 'publicHoliday' && byItself.length > 0) {
     parts.push(half ? marks.halfPublicHoliday(byItself) : marks.publicHoliday(byItself));
   } else if (day.kind === 'publicHoliday') {
     parts.push(half ? planner.halfPublicHoliday : planner.kinds.publicHoliday);
-  } else {
+  } else if (day.kind !== 'employerDay') {
     parts.push(planner.kinds[day.kind]);
+  }
+
+  if (employerDay !== null) {
+    parts.push(employerDay);
   }
 
   if (day.counted === 2) {
@@ -41,13 +62,15 @@ function titleOf(day: PlanDay, words: Words): string {
     parts.push(planner.today);
   }
 
-  parts.push(planner.onClick[day.onClick]);
+  parts.push(layer === 'employerDays' ? planner.onEmployerClick[day.onEmployerClick] : planner.onClick[day.onClick]);
   return planner.dayTitle(words.day(day.day), parts);
 }
 
 export interface DayCellProps {
   readonly day: PlanDay;
   readonly words: Words;
+  /** The layer the grid's gestures change: what a click does, as the title and the pointer say. */
+  readonly layer: Layer;
   readonly focused: boolean;
   readonly previewed: 'book' | 'erase' | undefined;
 }
@@ -56,8 +79,8 @@ export interface DayCellProps {
  * One day of the year grid as a button carrying its date, kind and marks for the grid's gestures and the styles, with a
  * title that says everything about the day.
  */
-export function DayCell({ day, words, focused, previewed }: DayCellProps) {
-  const title = titleOf(day, words);
+export function DayCell({ day, words, layer, focused, previewed }: DayCellProps) {
+  const title = titleOf(day, words, layer);
   const offered = day.publicHolidays.some((holiday) => holiday.offered && !holiday.counts);
   return (
     <button
@@ -70,13 +93,14 @@ export function DayCell({ day, words, focused, previewed }: DayCellProps) {
       data-weekday={day.day.weekday}
       data-kind={day.kind}
       data-public={day.publicHolidayShare}
+      data-employer={day.employerDay ?? undefined}
       data-counted={day.counted}
       data-stale={(day.booking !== null && day.counted === 0) || undefined}
       data-offered={offered || undefined}
       data-tip={day.tip || undefined}
       data-past={day.past || undefined}
       data-today={day.today || undefined}
-      data-click={day.onClick}
+      data-click={layer === 'employerDays' ? day.onEmployerClick : day.onClick}
       data-preview={previewed}
     >
       <span class="weekday">{words.weekday(day.day)}</span>

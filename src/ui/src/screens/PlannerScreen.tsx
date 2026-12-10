@@ -1,6 +1,7 @@
+import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, refusalCodeOf } from '../bridge/client';
-import type { EditView, Part, PreviewView, RefusalCode, RestoreRequest, YearLayout } from '../bridge/contract';
+import type { EditView, Layer, Part, PreviewView, RefusalCode, RestoreRequest, YearLayout } from '../bridge/contract';
 import { useWords, type Words } from '../locale/context';
 import { CountsBar } from './CountsBar';
 import { LoadLine } from './LoadLine';
@@ -19,8 +20,10 @@ interface Toast {
   readonly reverse: RestoreRequest | null;
 }
 
-function editText(edit: EditView, words: Words): string {
+/** The message after an edit sent in the given layer: the layer tells a removed booking from a removed Brückentag. */
+function editText(edit: EditView, words: Words, layer: Layer): string {
   const { planner } = words.language;
+  const { entry } = planner;
   const { formats } = words;
   const days = planner.days(formats.halfDaysAmount(edit.change), edit.change);
   const from = edit.from;
@@ -33,7 +36,9 @@ function editText(edit: EditView, words: Words): string {
     case 'booked':
       return planner.edits.booked(words.dates(from, to), days);
     case 'removed':
-      return planner.edits.removed(words.dates(from, to), days);
+      return layer === 'employerDays'
+        ? entry.edits.removed(words.dates(from, to), from.date === to.date)
+        : planner.edits.removed(words.dates(from, to), days);
     case 'bookedWhole':
       return planner.edits.bookedWhole(formats.date(from));
     case 'bookedHalf':
@@ -43,8 +48,11 @@ function editText(edit: EditView, words: Words): string {
     case 'unticked':
       return planner.edits.unticked(edit.holiday ?? words.language.empty, formats.date(from));
     case 'set':
+      return entry.edits.set(words.dates(from, to));
     case 'setWhole':
+      return entry.edits.setWhole(formats.date(from));
     case 'setHalf':
+      return entry.edits.setHalf(formats.date(from));
     case 'nothing':
       return '';
   }
@@ -53,7 +61,9 @@ function editText(edit: EditView, words: Words): string {
 /**
  * The «Ferien» screen: the year with its counts always in view, the year switch, the layout, «Mein Jahr», the load state
  * of the public holidays, the year grid and its legend, and a message after each change with the way to undo the last.
- * Only the request that reverses the last change is kept; a saved «Mein Jahr», a reload or another year drops it.
+ * «Brückentage eintragen» turns every gesture on the grid to the Brückentage until «Fertig» or Escape ends it.
+ * Only the request that reverses the last change is kept; a saved «Mein Jahr», a reload, another year, or the start or
+ * end of «Brückentage eintragen» drops it.
  */
 export function PlannerScreen({ tick }: { tick: number }) {
   const words = useWords();
@@ -64,9 +74,48 @@ export function PlannerScreen({ tick }: { tick: number }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [myYearOpen, setMyYearOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [entering, setEntering] = useState(false);
   const drag = useRef(0);
   const previewsSent = useRef(0);
   const previewShown = useRef(0);
+  const entryStart = useRef<HTMLButtonElement>(null);
+  const entryDone = useRef<HTMLButtonElement>(null);
+  const entryShown = useRef(false);
+  const layerNow = useRef<Layer>('bookings');
+
+  useEffect(() => {
+    if (!entering) {
+      return undefined;
+    }
+
+    // On the window, so the grid's own Escape — dropping a drag under way — goes first and is not also taken as «Fertig».
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        setEntering(false);
+      }
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [entering]);
+
+  useEffect(() => {
+    if (entering === entryShown.current) {
+      return;
+    }
+
+    // The undo on offer is always of a change in the gestures' current layer, so a booking is never undone while the
+    // mode is on, nor a Brückentag after it.
+    entryShown.current = entering;
+    drag.current++;
+    setPreview(null);
+    setToast(null);
+    if (entering) {
+      entryDone.current?.focus();
+    } else {
+      entryStart.current?.focus();
+    }
+  }, [entering]);
 
   const { planned } = planner;
   if (planned.kind !== 'answered') {
@@ -74,6 +123,8 @@ export function PlannerScreen({ tick }: { tick: number }) {
   }
 
   const view = planned.view;
+  const layer: Layer = entering ? 'employerDays' : 'bookings';
+  layerNow.current = layer;
   const endDrag = (): void => {
     drag.current++;
     setPreview(null);
@@ -89,7 +140,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
 
   const refused = (code: RefusalCode): void => setToast({ text: language.refusals[code], refused: true, reverse: null });
 
-  const edited = (answer: Changed<EditView>): void => {
+  const edited = (answer: Changed<EditView>, sentIn: Layer): void => {
     if (answer === null) {
       return;
     }
@@ -97,19 +148,19 @@ export function PlannerScreen({ tick }: { tick: number }) {
     setRevision((value) => value + 1);
     if (typeof answer === 'string') {
       refused(answer);
-    } else if (answer.outcome !== 'nothing') {
-      setToast({ text: editText(answer, words), refused: false, reverse: answer.reverse });
+    } else if (answer.outcome !== 'nothing' && sentIn === layerNow.current) {
+      setToast({ text: editText(answer, words, sentIn), refused: false, reverse: answer.reverse });
     }
   };
 
-  const sendEdit = (send: () => Promise<EditView>): void => {
-    planner.change(send, (answer) => answer.year).then(edited);
+  const sendEdit = (send: () => Promise<EditView>, sentIn: Layer = 'bookings'): void => {
+    planner.change(send, (answer) => answer.year).then((answer) => edited(answer, sentIn));
   };
 
   const previewTo = (anchor: string, to: string): void => {
     const current = drag.current;
     const sent = ++previewsSent.current;
-    ask('planner.preview', { year: view.year, anchor, to, layer: 'bookings' }).then(
+    ask('planner.preview', { year: view.year, anchor, to, layer }).then(
       (answer) => {
         if (current === drag.current && sent > previewShown.current) {
           previewShown.current = sent;
@@ -163,7 +214,16 @@ export function PlannerScreen({ tick }: { tick: number }) {
         onMyYear={() => setMyYearOpen((open) => !open)}
       />
       <div class="planner-body">
-        <LoadLine load={view.load} />
+        <div class="plan-head">
+          <LoadLine load={view.load} />
+          {entering ? (
+            <EntryBanner preview={preview} done={entryDone} onDone={() => setEntering(false)} />
+          ) : (
+            <button type="button" class="quiet entry-start" ref={entryStart} onClick={() => setEntering(true)}>
+              {language.planner.entry.start}
+            </button>
+          )}
+        </div>
         {myYearOpen && (
           <MyYear
             year={view.year}
@@ -176,16 +236,17 @@ export function PlannerScreen({ tick }: { tick: number }) {
         )}
         <YearGrid
           view={view}
+          layer={layer}
           preview={preview}
           onPreview={previewTo}
           onDrag={(anchor, to) => {
             endDrag();
-            sendEdit(() => ask('planner.drag', { year: view.year, anchor, to, layer: 'bookings' }));
+            sendEdit(() => ask('planner.drag', { year: view.year, anchor, to, layer }), layer);
           }}
           onDragDropped={endDrag}
           onClick={(date) => {
             endDrag();
-            sendEdit(() => ask('planner.click', { year: view.year, date, layer: 'bookings' }));
+            sendEdit(() => ask('planner.click', { year: view.year, date, layer }), layer);
           }}
         />
         <Legend words={words} />
@@ -202,11 +263,48 @@ function Legend({ words }: { words: Words }) {
       <li class="holiday">{legend.holiday}</li>
       <li class="half-holiday">{legend.halfHoliday}</li>
       <li class="public-holiday">{legend.publicHoliday}</li>
+      <li class="employer-day">{legend.employerDay}</li>
       <li class="offered">{legend.offered}</li>
       <li class="free-day">{legend.freeDay}</li>
       <li class="weekend">{legend.weekend}</li>
       <li class="tip">{legend.tip}</li>
     </ul>
+  );
+}
+
+interface EntryBannerProps {
+  /** The latest preview of the drag under way, or null. */
+  readonly preview: PreviewView | null;
+  readonly done: RefObject<HTMLButtonElement>;
+  readonly onDone: () => void;
+}
+
+/** While «Brückentage eintragen» is on: what a click and a drag do, the Brückentage the drag under way changes, and «Fertig». */
+function EntryBanner({ preview, done, onDone }: EntryBannerProps) {
+  const words = useWords();
+  const { entry } = words.language.planner;
+  return (
+    <div class="entry-banner" role="region" aria-labelledby="entry-heading">
+      <strong id="entry-heading">{entry.heading}</strong>
+      <span id="entry-instruction" class="entry-instruction">
+        {entry.instruction}
+      </span>
+      <span class="entry-live" role="status">
+        {preview !== null &&
+          entry.live(words.dates(preview.from, preview.to), preview.employerDays.length, preview.mode === 'erase')}
+      </span>
+      <button
+        type="button"
+        class="primary entry-done"
+        ref={done}
+        title={entry.doneHint}
+        aria-describedby="entry-instruction"
+        aria-keyshortcuts="Escape"
+        onClick={onDone}
+      >
+        {entry.done}
+      </button>
+    </div>
   );
 }
 

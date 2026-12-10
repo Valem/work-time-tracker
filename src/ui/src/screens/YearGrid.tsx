@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { MonthView, PreviewView, YearView } from '../bridge/contract';
+import type { Layer, MonthView, PreviewView, YearView } from '../bridge/contract';
 import { useWords } from '../locale/context';
 import { DayCell } from './DayCell';
 
 interface YearGridProps {
   readonly view: YearView;
+  /** What the gestures change: the bookings, or the Brückentage while «Brückentage eintragen» is on. */
+  readonly layer: Layer;
   /** The latest preview of the drag under way, or null. */
   readonly preview: PreviewView | null;
   readonly onPreview: (anchor: string, to: string) => void;
@@ -73,7 +75,7 @@ function dayAfterKey(view: YearView, date: string, key: string): string | undefi
  * a click; reaching another day while pressed starts a drag, previewed at each new day and sent on release; Escape drops
  * it. The keyboard reaches each day with Tab and the arrow keys, and Enter or Space does what a click does.
  */
-export function YearGrid({ view, preview, onPreview, onDrag, onDragDropped, onClick }: YearGridProps) {
+export function YearGrid({ view, layer, preview, onPreview, onDrag, onDragDropped, onClick }: YearGridProps) {
   const words = useWords();
   const grid = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -172,13 +174,16 @@ export function YearGrid({ view, preview, onPreview, onDrag, onDragDropped, onCl
     }
   };
 
-  const previewed = new Map(preview?.days.map((day) => [day.date, preview.mode]) ?? []);
+  const previewed = new Map(
+    preview === null ? [] : [...preview.days, ...preview.employerDays].map((day) => [day.date, preview.mode] as const),
+  );
   const { language } = words;
   return (
     <div
       ref={grid}
       class="year-grid"
       data-layout={view.layout}
+      data-layer={layer}
       aria-label={language.planner.grid(words.formats.year(view.year))}
       onPointerDown={pointerDown}
       onPointerOver={pointerOver}
@@ -194,6 +199,7 @@ export function YearGrid({ view, preview, onPreview, onDrag, onDragDropped, onCl
               key={day.day.date}
               day={day}
               words={words}
+              layer={layer}
               focused={day.day.date === focusDate}
               previewed={previewed.get(day.day.date)}
             />
