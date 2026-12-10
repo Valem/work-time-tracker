@@ -147,7 +147,7 @@ public sealed class HolidayPlanner(
         var saved = new PlanSettings(PlanSettings.StartOf(year), input.Pensum, input.MondayToFriday, input.YearlyDays, input.Canton);
         var inputs = await plans.ReadAsync(saved.ValidFrom, DateOnly.MaxValue);
         var facts = new PlanFacts(new SettingsBook(inputs.Settings), [], inputs.Plan, inputs.CarryOverNumbers);
-        await plans.SaveSettingsAsync(saved, rules.TicksClearedBy(facts, saved));
+        await plans.SaveSettingsAsync(saved, rules.TicksClearedBy(facts, saved), new CarryOverInput(year, facts.TypedCarryOverInto(year)));
         return await GetSettingsAsync(year);
     }
 
