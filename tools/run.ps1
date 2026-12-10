@@ -164,8 +164,20 @@ function Write-DataFileNotice {
     $binaries = (Resolve-Path $PublishDir).Path
     $buildSchema = Get-BuildSchemaVersion -Binaries $binaries
     $fileSchema = Get-SchemaVersion -Path $ownDataFile -Binaries $binaries
-    if ($fileSchema -ge $buildSchema) {
+    if ($fileSchema -eq $buildSchema) {
         Write-Host "Your data file has schema $fileSchema, as $Version expects: its format stays as it is."
+        return
+    }
+
+    if ($fileSchema -gt $buildSchema) {
+        Write-Host @"
+
+$Version cannot open your data file: it has schema $fileSchema, newer than the schema $buildSchema this build knows.
+Once installed, its Recorder and app refuse the file as newer, until a version that knows schema $fileSchema is
+installed again. To keep everything as it is, choose Cancel in the installer's window.
+    $ownDataFile
+
+"@ -ForegroundColor Yellow
         return
     }
 
@@ -193,7 +205,11 @@ function Install-Built {
     $over = if ($installed) { "over the installed $installed" } else { '(no installed version found)' }
     Write-Host "==> Install $Version for this user $over" -ForegroundColor Cyan
     Write-DataFileNotice -InstalledVersion $installed
-    $setup = Start-Process -FilePath $installerFile -ArgumentList '/CURRENTUSER' -Wait -PassThru
+    # Start-Process -Wait would also wait for every process setup starts, the new Recorder among them, which runs until
+    # sign-out; setup itself returns once its setup.tmp ends, with that exit code. Reading Handle keeps ExitCode readable.
+    $setup = Start-Process -FilePath $installerFile -ArgumentList '/CURRENTUSER' -PassThru
+    $null = $setup.Handle
+    $setup.WaitForExit()
     if ($setup.ExitCode -eq 2) {
         Write-Host 'Cancelled before installing: the installed app and your data file are as they were.'
         return
