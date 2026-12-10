@@ -1822,7 +1822,7 @@ input {
      free weekday    a GrayText hatch                past              crossed out in the cell's text colour
      Ferien          Highlight                       ½ Ferien          Canvas, a Highlight band along the foot, «½»
      Feiertag        CanvasText, its text Canvas     ½ Feiertag        Canvas, a CanvasText band, «½»
-     Brückentag      GrayText framed, text Canvas    ½ Brückentag      Canvas, a GrayText band, «½»
+     Brückentag      GrayText framed, text Canvas    ½ Brückentag      Canvas, a dashed GrayText band, «½»
      offered         a dotted edge                   Tipp              a LinkText dot
      today           a ring in the cell's text colour   booked, counting nothing   a Highlight bar on the left
      drag: Ferien    Highlight, a dashed edge        drag: Brückentag  GrayText, a dashed edge
@@ -1894,16 +1894,22 @@ input {
   }
 
   .year-grid .plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]) {
-    background: linear-gradient(GrayText, GrayText) bottom / 100% 4px no-repeat, Canvas;
+    background: repeating-linear-gradient(90deg, GrayText 0 4px, Canvas 4px 7px) bottom / 100% 4px no-repeat, Canvas;
     color: CanvasText;
   }
 
   .year-grid .plan-day[data-kind="employerDay"][data-employer="half"][data-counted="1"]:not([data-preview]) {
-    background: linear-gradient(90deg, GrayText 50%, Highlight 50%) bottom / 100% 4px no-repeat, Canvas;
+    background:
+      repeating-linear-gradient(90deg, GrayText 0 4px, Canvas 4px 7px) left bottom / 50% 4px no-repeat,
+      linear-gradient(Highlight, Highlight) right bottom / 50% 4px no-repeat,
+      Canvas;
   }
 
   .year-grid .plan-day[data-public="half"][data-employer="half"]:not([data-preview]) {
-    background: linear-gradient(90deg, CanvasText 50%, GrayText 50%) bottom / 100% 4px no-repeat, Canvas;
+    background:
+      linear-gradient(CanvasText, CanvasText) left bottom / 50% 4px no-repeat,
+      repeating-linear-gradient(90deg, GrayText 0 4px, Canvas 4px 7px) right bottom / 50% 4px no-repeat,
+      Canvas;
     color: CanvasText;
   }
 
