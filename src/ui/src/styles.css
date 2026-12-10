@@ -1302,18 +1302,66 @@ input {
 }
 
 .year-grid[data-layout="rows"] {
-  grid-template-rows: repeat(12, minmax(0, 1fr));
+  grid-template-rows: auto repeat(12, minmax(0, 1fr));
   min-height: 30rem;
 }
 
+/* Rows: a label column and 37 day columns, the most a month of 31 days starting on a Sunday takes. Day 1 stands under its
+   weekday as the host sends it and the rest follow, so every weekday keeps its columns down the year, under the head. */
 .year-grid[data-layout="rows"] .month {
-  grid-template-columns: 2.4rem repeat(31, minmax(0, 1fr));
+  grid-template-columns: 2.4rem repeat(37, minmax(0, 1fr));
   gap: 2px;
   padding: 3px 5px;
 }
 
 .year-grid[data-layout="rows"] .month-name {
   align-self: center;
+}
+
+.year-grid[data-layout="rows"] .month-name + .plan-day[data-weekday="2"] {
+  grid-column-start: 3;
+}
+
+.year-grid[data-layout="rows"] .month-name + .plan-day[data-weekday="3"] {
+  grid-column-start: 4;
+}
+
+.year-grid[data-layout="rows"] .month-name + .plan-day[data-weekday="4"] {
+  grid-column-start: 5;
+}
+
+.year-grid[data-layout="rows"] .month-name + .plan-day[data-weekday="5"] {
+  grid-column-start: 6;
+}
+
+.year-grid[data-layout="rows"] .month-name + .plan-day[data-weekday="6"] {
+  grid-column-start: 7;
+}
+
+.year-grid[data-layout="rows"] .month-name + .plan-day[data-weekday="7"] {
+  grid-column-start: 8;
+}
+
+/* The weekday head keeps a month's box, unpainted, so its columns are the months' columns to the pixel. */
+.year-grid .weekday-head {
+  padding-block: 0;
+  background: none;
+  border-color: transparent;
+}
+
+.weekday-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.62rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.weekday-name[data-weekday="6"],
+.weekday-name[data-weekday="7"] {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .plan-day {
@@ -1375,8 +1423,33 @@ input {
   font-size: 0.55rem;
 }
 
-.year-grid[data-layout="rows"] .plan-day[data-weekday="1"] {
+.year-grid[data-layout="rows"] .plan-day[data-weekday="1"],
+.year-grid[data-layout="rows"] .weekday-name[data-weekday="1"] {
   margin-left: 3px;
+}
+
+/* A Monday's week number: in columns at the end of the cell's line, clear of the Tipp sign; in rows on the weekday's line,
+   which the head above already names. */
+.plan-day .week {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.year-grid[data-layout="columns"] .plan-day[data-tip] .week {
+  margin-right: 8px;
+}
+
+.year-grid[data-layout="rows"] .plan-day .week {
+  order: -1;
+  margin: 0;
+  font-size: 0.55rem;
+}
+
+.year-grid[data-layout="rows"] .plan-day[data-weekday="1"] .weekday {
+  display: none;
 }
 
 .plan-day:hover {

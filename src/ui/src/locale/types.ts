@@ -181,6 +181,8 @@ export interface Planner {
   /** One holiday day here joins days off. */
   readonly tip: string;
   readonly today: string;
+  /** The ISO week number a Monday's cell shows, and its title names. */
+  readonly weekNumber: (week: number) => string;
   /** What a click on the day would change: its booking or its Brückentag, or nothing. */
   readonly onClick: Readonly<Record<ClickOutcome, string>>;
   /** What a click on the day would change while «Brückentage eintragen» is on. */

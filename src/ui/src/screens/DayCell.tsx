@@ -23,16 +23,22 @@ function employerDayText(day: PlanDay, words: Words): string | null {
   }
 }
 
+/** The ISO week number the host sent with the day, shown on Mondays only; null on every other day. */
+function weekShown(day: PlanDay): number | null {
+  return day.day.weekday === 1 ? day.week : null;
+}
+
 /**
- * Everything the day's title says: what it is, its Brückentag, what is booked and counts, the holidays on it, and what a
- * click does in the layer the gestures change.
+ * Everything the day's title says: a Monday's week number, what it is, its Brückentag, what is booked and counts, the
+ * holidays on it, and what a click does in the layer the gestures change.
  */
 function titleOf(day: PlanDay, words: Words, layer: Layer): string {
   const { planner, marks } = words.language;
   const byItself = [...new Set(day.publicHolidays.filter((holiday) => holiday.counts && !holiday.offered).map((holiday) => holiday.name))];
   const half = day.publicHolidayShare === 'half';
   const employerDay = employerDayText(day, words);
-  const parts: string[] = [];
+  const week = weekShown(day);
+  const parts: string[] = week === null ? [] : [planner.weekNumber(week)];
   if (day.kind === 'publicHoliday' && byItself.length > 0) {
     parts.push(half ? marks.halfPublicHoliday(byItself) : marks.publicHoliday(byItself));
   } else if (day.kind === 'publicHoliday') {
@@ -84,6 +90,7 @@ export interface DayCellProps {
  */
 export function DayCell({ day, words, layer, focused, marked }: DayCellProps) {
   const title = titleOf(day, words, layer);
+  const week = weekShown(day);
   const offered = day.publicHolidays.some((holiday) => holiday.offered && !holiday.counts);
   return (
     <button
@@ -109,6 +116,7 @@ export function DayCell({ day, words, layer, focused, marked }: DayCellProps) {
       <span class="weekday">{words.weekday(day.day)}</span>
       <span class="date">{words.formats.dayOfMonth(day.day)}</span>
       <span class="names">{namesOn(day).join(', ')}</span>
+      {week !== null && <span class="week">{words.language.planner.weekNumber(week)}</span>}
     </button>
   );
 }

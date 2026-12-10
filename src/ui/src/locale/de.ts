@@ -140,6 +140,7 @@ export const german: Language = {
     granted: (name) => `${name}: vom Arbeitgeber gewährt`,
     tip: 'Tipp: 1 Ferientag verbindet freie Tage',
     today: 'heute',
+    weekNumber: (week) => `KW ${week}`,
     onClick: {
       nothing: 'Klick ändert nichts',
       bookedWhole: 'Klick: Ferien',
