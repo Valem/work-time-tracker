@@ -1,5 +1,8 @@
-import type { Layer, PlanDay } from '../bridge/contract';
+import type { DragKind, Layer, PlanDay } from '../bridge/contract';
 import type { Words } from '../locale/context';
+
+/** A day's passing mark: what the drag under way does to it, or that booking the suggestion pointed at would book it. */
+export type CellMark = DragKind | 'suggestion';
 
 /** The names on a date: of the public holidays that count, then of those offered, each once. */
 function namesOn(day: PlanDay): string[] {
@@ -72,14 +75,14 @@ export interface DayCellProps {
   /** The layer the grid's gestures change: what a click does, as the title and the pointer say. */
   readonly layer: Layer;
   readonly focused: boolean;
-  readonly previewed: 'book' | 'erase' | undefined;
+  readonly marked: CellMark | undefined;
 }
 
 /**
  * One day of the year grid as a button carrying its date, kind and marks for the grid's gestures and the styles, with a
  * title that says everything about the day.
  */
-export function DayCell({ day, words, layer, focused, previewed }: DayCellProps) {
+export function DayCell({ day, words, layer, focused, marked }: DayCellProps) {
   const title = titleOf(day, words, layer);
   const offered = day.publicHolidays.some((holiday) => holiday.offered && !holiday.counts);
   return (
@@ -101,7 +104,7 @@ export function DayCell({ day, words, layer, focused, previewed }: DayCellProps)
       data-past={day.past || undefined}
       data-today={day.today || undefined}
       data-click={layer === 'employerDays' ? day.onEmployerClick : day.onClick}
-      data-preview={previewed}
+      data-preview={marked}
     >
       <span class="weekday">{words.weekday(day.day)}</span>
       <span class="date">{words.formats.dayOfMonth(day.day)}</span>

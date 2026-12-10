@@ -235,6 +235,17 @@ export interface Planner {
   };
   readonly undo: string;
   readonly undone: string;
+  /** «Vorschläge»: stretches where few holiday days give many days off in a row, as the host lists them. */
+  readonly suggestions: {
+    readonly heading: string;
+    /** Its days off and its cost, the cost already formatted and given in half days for the plural: 10 Tage frei für 4 Ferientage. */
+    readonly offer: (daysOff: number, cost: string, costHalfDays: number) => string;
+    /** Its title: the dates, the offer, and that a click books it. */
+    readonly title: (span: string, offer: string) => string;
+    readonly none: string;
+    /** While «Brückentage eintragen» is on: a suggestion is booked after «Fertig». */
+    readonly entering: string;
+  };
 }
 
 /** «Mein Jahr»: the year's settings, the public holidays to tick, their load state and source. */

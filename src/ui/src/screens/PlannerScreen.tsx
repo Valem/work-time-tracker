@@ -1,15 +1,16 @@
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, refusalCodeOf } from '../bridge/client';
-import type { EditView, Layer, Part, PreviewView, RefusalCode, RestoreRequest, YearLayout } from '../bridge/contract';
+import type { EditView, Layer, Part, PreviewView, RefusalCode, RestoreRequest, SuggestionView, YearLayout } from '../bridge/contract';
 import { useWords, type Words } from '../locale/context';
 import { CalendarFile } from './CalendarFile';
 import { CountsBar } from './CountsBar';
 import { LoadLine } from './LoadLine';
 import { MyYear } from './MyYear';
 import { Pending } from './Notice';
+import { keyOf, Suggestions, type SuggestionKey } from './Suggestions';
 import { usePlanner, type Changed } from './usePlanner';
-import { YearGrid } from './YearGrid';
+import { markedByPreview, markedBySuggestion, YearGrid, type Marked } from './YearGrid';
 
 /** How long the message after a change stays, unless the pointer or the focus rests on it. */
 const ToastShown = 8_000;
@@ -62,7 +63,9 @@ function editText(edit: EditView, words: Words, layer: Layer): string {
 /**
  * The «Ferien» screen: the year with its counts always in view, the year switch, the layout, «Mein Jahr», the load state
  * of the public holidays, the year grid and its legend, and a message after each change with the way to undo the last.
- * «Brückentage eintragen» turns every gesture on the grid to the Brückentage until «Fertig» or Escape ends it.
+ * «Brückentage eintragen» turns every gesture on the grid to the Brückentage until «Fertig» or Escape ends it; meanwhile
+ * nothing is booked from «Vorschläge». A suggestion pointed at marks in the year what booking it would book, unless a
+ * drag is under way; one the host no longer offers is refused, and the year is asked for again.
  * Only the request that reverses the last change is kept; a saved «Mein Jahr», a reload, another year, or the start or
  * end of «Brückentage eintragen» drops it.
  */
@@ -76,6 +79,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
   const [myYearOpen, setMyYearOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const [entering, setEntering] = useState(false);
+  const [pointed, setPointed] = useState<SuggestionKey | null>(null);
   const drag = useRef(0);
   const previewsSent = useRef(0);
   const previewShown = useRef(0);
@@ -188,6 +192,21 @@ export function PlannerScreen({ tick }: { tick: number }) {
     });
   };
 
+  const bookSuggestion = (suggestion: SuggestionView): void => {
+    endDrag();
+    const request = { year: view.year, from: suggestion.from.date, to: suggestion.to.date };
+    planner.change(() => ask('planner.suggestion.book', request), (answer) => answer.year).then((answer) => {
+      edited(answer, 'bookings');
+      if (answer === 'suggestionGone') {
+        planner.refresh();
+      }
+    });
+  };
+
+  const pointedSuggestion = pointed === null ? undefined : view.suggestions.find((suggestion) => keyOf(suggestion) === pointed);
+  const marked: Marked | null =
+    preview !== null ? markedByPreview(preview) : pointedSuggestion !== undefined ? markedBySuggestion(pointedSuggestion) : null;
+
   const tickHoliday = (date: string, share: Part, ticked: boolean): void =>
     sendEdit(() => ask('planner.tick', { year: view.year, date, share, ticked }));
 
@@ -226,6 +245,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
           )}
           <CalendarFile year={view.year} />
         </div>
+        <Suggestions suggestions={view.suggestions} bookable={!entering} onPoint={setPointed} onBook={bookSuggestion} />
         {myYearOpen && (
           <MyYear
             year={view.year}
@@ -239,7 +259,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
         <YearGrid
           view={view}
           layer={layer}
-          preview={preview}
+          marked={marked}
           onPreview={previewTo}
           onDrag={(anchor, to) => {
             endDrag();

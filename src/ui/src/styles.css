@@ -1668,6 +1668,95 @@ input {
   }
 }
 
+/* «Vorschläge»: a row of buttons above the grid. The dates the suggestion pointed at would book take the preview's colour
+   and a dotted edge of their own, so they never read as a drag under way, in a contrast theme neither. */
+
+.suggestions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  min-height: 1.75rem;
+}
+
+.suggestions h2 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.suggestions ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion {
+  display: inline-flex;
+  gap: 0.45rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.suggestion-dates {
+  font-weight: 600;
+}
+
+.suggestion-offer {
+  color: var(--muted);
+}
+
+.suggestion[data-pointed] {
+  border-color: var(--paint);
+  box-shadow: inset 0 0 0 1px var(--paint);
+}
+
+.suggestion:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+
+.suggestions-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.plan-day[data-preview="suggestion"] {
+  background: var(--paint);
+  color: var(--paint-text);
+}
+
+.plan-day[data-preview="suggestion"]:not(:focus-visible) {
+  outline: 2px dotted var(--paint-text);
+  outline-offset: -3px;
+}
+
+@media (forced-colors: active) {
+  .plan-day[data-preview="suggestion"] {
+    forced-color-adjust: none;
+    background: LinkText;
+    color: Canvas;
+  }
+
+  .plan-day[data-preview="suggestion"]:not(:focus-visible) {
+    outline-color: Canvas;
+  }
+
+  .suggestion[data-pointed] {
+    border: 2px solid LinkText;
+  }
+}
+
 .toast {
   position: fixed;
   bottom: 1.25rem;

@@ -204,6 +204,14 @@ export const german: Language = {
     },
     undo: 'Rückgängig',
     undone: 'Rückgängig gemacht.',
+    suggestions: {
+      heading: 'Vorschläge',
+      offer: (daysOff, cost, costHalfDays) =>
+        `${daysOff} ${daysOff === 1 ? 'Tag' : 'Tage'} frei für ${cost} ${costHalfDays === 2 ? 'Ferientag' : 'Ferientage'}`,
+      title: (span, offer) => `${span}: ${offer} · Klick: Ferien eintragen`,
+      none: 'Keine Vorschläge.',
+      entering: 'Vorschläge eintragen geht wieder nach «Fertig».',
+    },
   },
   myYear: {
     heading: (year) => `Mein Jahr ${year}`,

@@ -1,14 +1,30 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Layer, MonthView, PreviewView, YearView } from '../bridge/contract';
+import type { Layer, MonthView, PreviewView, SuggestionView, YearView } from '../bridge/contract';
 import { useWords } from '../locale/context';
-import { DayCell } from './DayCell';
+import { DayCell, type CellMark } from './DayCell';
+
+/** Dates the year marks for the moment, all with one mark. */
+export interface Marked {
+  readonly mark: CellMark;
+  readonly dates: readonly string[];
+}
+
+/** The dates the drag under way would change, as its latest preview lists them. */
+export function markedByPreview(preview: PreviewView): Marked {
+  return { mark: preview.mode, dates: [...preview.days, ...preview.employerDays].map((day) => day.date) };
+}
+
+/** The dates booking the suggestion would book, as the host listed them with it. */
+export function markedBySuggestion(suggestion: SuggestionView): Marked {
+  return { mark: 'suggestion', dates: suggestion.days.map((day) => day.date) };
+}
 
 interface YearGridProps {
   readonly view: YearView;
   /** What the gestures change: the bookings, or the Brückentage while «Brückentage eintragen» is on. */
   readonly layer: Layer;
-  /** The latest preview of the drag under way, or null. */
-  readonly preview: PreviewView | null;
+  /** The dates marked for the moment — by a drag under way or a suggestion pointed at — or null. */
+  readonly marked: Marked | null;
   readonly onPreview: (anchor: string, to: string) => void;
   readonly onDrag: (anchor: string, to: string) => void;
   readonly onDragDropped: () => void;
@@ -75,7 +91,7 @@ function dayAfterKey(view: YearView, date: string, key: string): string | undefi
  * a click; reaching another day while pressed starts a drag, previewed at each new day and sent on release; Escape drops
  * it. The keyboard reaches each day with Tab and the arrow keys, and Enter or Space does what a click does.
  */
-export function YearGrid({ view, layer, preview, onPreview, onDrag, onDragDropped, onClick }: YearGridProps) {
+export function YearGrid({ view, layer, marked, onPreview, onDrag, onDragDropped, onClick }: YearGridProps) {
   const words = useWords();
   const grid = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -174,9 +190,7 @@ export function YearGrid({ view, layer, preview, onPreview, onDrag, onDragDroppe
     }
   };
 
-  const previewed = new Map(
-    preview === null ? [] : [...preview.days, ...preview.employerDays].map((day) => [day.date, preview.mode] as const),
-  );
+  const markedDates = new Set(marked?.dates);
   const { language } = words;
   return (
     <div
@@ -201,7 +215,7 @@ export function YearGrid({ view, layer, preview, onPreview, onDrag, onDragDroppe
               words={words}
               layer={layer}
               focused={day.day.date === focusDate}
-              previewed={previewed.get(day.day.date)}
+              marked={markedDates.has(day.day.date) ? marked?.mark : undefined}
             />
           ))}
         </div>
