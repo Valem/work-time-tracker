@@ -1,6 +1,6 @@
 # Planner Suggestions — Technical Concept
 
-**Version:** v1.0.0 · **Feature:** 005-planner-suggestions · **Brief:** [brief.md](brief.md) v1.0.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.5.0 · **Builds on:** [002 concept](../002-holiday-planner/concept.md) v1.1.7, [003 concept](../003-today-and-week/concept.md) v1.2.1
+**Version:** v1.0.1 · **Feature:** 005-planner-suggestions · **Brief:** [brief.md](brief.md) v1.0.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.5.0 · **Builds on:** [002 concept](../002-holiday-planner/concept.md) v1.1.7, [003 concept](../003-today-and-week/concept.md) v1.2.1
 
 ## 1. Executive Context
 
@@ -27,13 +27,13 @@
 |----|-------------|--------------------|
 | FR-016 | Brückentage: in «Brückentage eintragen» a click on a Monday–Friday date cycles whole → half → none, a drag sets or removes several, each change undoable, «Fertig» ends it; while it is on, holidays cannot be changed. In year and week they are days off that cost no holiday day and cannot be booked; the working half of a half one can. The app's own hint on a single working day between days off reads «Tipp: 1 Ferientag verbindet freie Tage» and also appears beside a Brückentag; «Brückentag» in the UI names only the employer's days (outcomes 1, 2, 8) | Employer days stored per date beside the bookings (ADR-008, ADR-012); the gesture messages carry a layer (ADR-009); `DayOff` takes their share (BR-015, BR-021, BR-022); the hint becomes `Tip` (BR-020) |
 | FR-017 | «Übertrag»: last year's remaining days, never below 0, are proposed for this year and added to its count as their own figure; the person can type any number in «Mein Jahr» or empty the field to return to the proposal; the figure is hidden while 0 and not typed, and marked «vorläufig» while last year's public holidays are missing (outcomes 4, 8) | Derived (BR-023), a typed number stored per year (ADR-013); the year counts add it (BR-017) |
-| FR-018 | «Vorschläge» lists, from today on and up to 31.12., separate stretches where few holiday days give many days off in a row, each with its days off and its cost, best first; pointing at one or focusing it shows it in the year with the days left after it; a click or Enter books it, undoable; none costs nothing, none more than the days left (outcome 3) | A domain rule over the day statuses (BR-024), answered with every year and edit, each suggestion with its days left after it (ADR-014); booking one is BR-018's book mode |
+| FR-018 | «Vorschläge» lists, from today on and up to 31.12., separate stretches where few holiday days give many days off in a row, each with its days off and its cost, best first; pointing at one or focusing it marks its dates in the year; a click or Enter books it, undoable; none costs nothing, none more than the days left (outcome 3) | A domain rule over the day statuses (BR-024), answered with every year and edit (ADR-014); booking one is BR-018's book mode |
 | FR-019 | In «Monate als Zeilen» every month starts under its weekday, so weekends line up below a weekday header row; the calendar-week number shows in each Monday cell in both layouts; every day still shows without scrolling at 1536 × 864 (outcome 5) | Each planner day carries its ISO week; CSS places day 1 by its weekday (ADR-016) |
 | FR-020 | «Kalenderdatei» saves, through Windows' save dialog, one file «Ferien 2027.ics» holding every booked run of the year as an all-day entry «Ferien», a half day as «Ferien ½ Tag», out of office, no reminder; imported into Outlook it opens as its own calendar «Ferien 2027»; after saving the app says the file is a copy and that to renew it the person deletes that calendar in Outlook and imports again (outcome 7) | Domain entries (BR-025), iCalendar text in Application, dialog and write in the App host; the bridge carries the year only (ADR-015) |
 | FR-007 | (002, cited) The year planner — extended by FR-016…FR-019 | — |
 | FR-008 | (002, cited) «Mein Jahr» — extended by FR-017 | — |
 | FR-010 | (002, cited) The week's day marks — extended by FR-016 | — |
-| NFR-001 | (002 §1, wording unchanged) Showing a year also requests the year before's public holidays when they are not stored — inside the allowance for last, this and next year, but more requests than 002 made (K18, open for the owner). Saving the calendar file opens no connection | — |
+| NFR-001 | (002 §1, wording unchanged) Showing a year also requests the year before's public holidays when they are not stored — inside the allowance for last, this and next year, which makes more requests than 002 made. Saving the calendar file opens no connection | — |
 | NFR-005 | **(extended)** The de-CH locale also supplies the entry mode's texts, «Brückentag», «½ Brückentag», «Tipp», «Übertrag», «vorläufig», «Vorschläge» with days off and cost, «Kalenderdatei» and its messages, the weekday header and the week-number label; the host's resources the file name, calendar name and entry titles | — |
 | NFR-008 | Planner readable (repair, outcome 6): every planner text — dim weekday letters and past days included — has a contrast of at least 4.5:1 against its cell in the light and dark looks; in each Windows 11 contrast theme every planner mark (booked whole and half, public holiday whole and half, offered, Brückentag whole and half, Tipp, today, past, preview, suggestion) differs from every other and from an unmarked workday | — |
 | NFR-009 | The suggestions of a year take at most 50 ms on the target laptop: a Release build, a stopwatch around the suggestions rule only, one warm-up run discarded, then 100 runs on a worst-case plan — Brückentage, bookings, two free weekdays (brief Evidence); NFR-007's 100 ms preview holds, previews computing no suggestions | — |
@@ -49,7 +49,7 @@ BR-001…BR-020 stay as 001 and 002 wrote them ([002 concept §1](../002-holiday
 | BR-021 | **Brückentag:** the employer's day off on a Monday–Friday date, whole or half. It takes its share of the date's weekday share (BR-015); on a free weekday it takes nothing. It counts no holiday day; a booking on it counts as BR-016 says |
 | BR-022 | **Entering Brückentage:** a click on a Monday–Friday date cycles its Brückentag none → whole → half → none; on Saturday or Sunday it changes nothing. A drag covers its anchor to its end, both included: when the anchor holds a Brückentag it removes those on the dates covered, otherwise it sets every Monday–Friday date covered whole. It never changes a booking or a tick |
 | BR-023 | **Carry-over:** the carry-over into a year is the number typed for it; else the proposal: last year's left (BR-017, its own carry-over included), never below 0 (owner); 0 where no earlier year holds a booking or a typed number. A proposal is provisional while last year holds a booking and had a canton in force on its 1 January whose public holidays of that year are not stored, or while last year's own carry-over is a provisional proposal |
-| BR-024 | **Suggestion:** an *off block* is a run of consecutive dates from today on with no work left (no share, or a booking counting the whole share); a block that began before today starts today. A candidate runs from the first date of one off block to the last date of the same or a later one, all its dates in the year and today or later; it holds a public holiday that counts or a Brückentag on a working weekday; its cost — the work share left on its dates — is at least half a day and at most the year's left. Candidates rank by days in the run ÷ cost, then the earlier start, then the lower cost, and are taken in that order; one overlapping a candidate already taken is dropped (owner). Each carries the year's left after booking it. Booking one books its dates as BR-018's book mode does |
+| BR-024 | **Suggestion:** an *off block* is a run of consecutive dates from today on with no work left (no share, or a booking counting the whole share); a block that began before today starts today. A candidate runs from the first date of one off block to the last date of the same or a later one, all its dates in the year and today or later; it holds a public holiday that counts or a Brückentag on a working weekday; its cost — the work share left on its dates — is at least half a day and at most the year's left. Candidates rank by days in the run ÷ cost, then the earlier start, then the lower cost, and are taken in that order; one overlapping a candidate already taken is dropped (owner). Booking one books its dates as BR-018's book mode does |
 | BR-025 | **Calendar entry:** a year's calendar file holds one whole-day entry per run of consecutive dates of the year whose bookings each count a whole day — a date counting anything else ends the run (owner) — and one half-day entry per date whose booking counts a half day; public holidays, Brückentage and bookings counting nothing make no entry |
 
 ### Traceability Matrix
@@ -65,11 +65,11 @@ BR-001…BR-020 stay as 001 and 002 wrote them ([002 concept §1](../002-holiday
 Project-wide ones live in `docs/decisions/`. **Owner** = hard to undo, cost or security: the owner's at the gate.
 
 **ADR-001** [Stack](../../decisions/ADR-001-stack.md) — unchanged; no new package (ADR-015 writes iCalendar by hand).\
-**ADR-004** [Data store](../../decisions/ADR-004-data-store.md) — schema 3 adds the employer days and the typed carry-over numbers; the Recorder migrates; forward-only. Amended. **Owner** (forward-only).\
+**ADR-004** [Data store](../../decisions/ADR-004-data-store.md) — schema 3 adds the employer days and the typed carry-over numbers; the Recorder migrates; forward-only. Amended. **Owner** (forward-only; accepted 2026-12-10).\
 **ADR-005** [CI](../../decisions/ADR-005-ci.md) — unchanged verify: 25 rule tests (BR-001…BR-025, one each) and the architecture test, unchanged.\
 **ADR-006** [Web UI](../../decisions/ADR-006-web-ui.md) — unchanged lockdown: downloads, new windows and external schemes stay cancelled; the calendar file goes through the host's dialog (ADR-015).\
 **ADR-007** [Public holidays](../../decisions/ADR-007-public-holidays.md) — unchanged; a shown year also needs the year before, inside the last–next allowance.\
-**ADR-008** [Plan data](../../decisions/ADR-008-plan-data.md) — the person's inputs gain Brückentage per date and typed carry-over numbers per year; suggestions, carry-over proposals and calendar entries are derived. Amended. **Owner** (schema 3).\
+**ADR-008** [Plan data](../../decisions/ADR-008-plan-data.md) — the person's inputs gain Brückentage per date and typed carry-over numbers per year; suggestions, carry-over proposals and calendar entries are derived. Amended. **Owner** (schema 3; accepted 2026-12-10).\
 **ADR-009** [Gestures to the domain](../002-holiday-planner/concept.md) — extended: drag, click and preview name their layer (bookings or Brückentage); booking a suggestion is an edit with its reversing request; the host still keeps nothing between messages.
 
 ### ADR-012: A day off and why — one derived model; Brückentage as the person's entries (feature only)
@@ -86,7 +86,7 @@ Project-wide ones live in `docs/decisions/`. **Owner** = hard to undo, cost or s
 
 ### ADR-014: Suggestions are a domain rule answered with the year (feature only)
 **Context:** The UI computes nothing; a suggestion must vanish once booked and never cost more than the days left (outcome 3).\
-**Decision:** `IPlanRules.Suggestions` (BR-024) runs for the shown year from today on (none for past years) and travels in every year and edit answer, each with its dates, the booking each would get and the days left after it, so pointing at one reuses the grid's drag preview and the UI subtracts nothing. `planner.suggestion.book {year, from, to}` recomputes the year's suggestions and books one exactly matching, else refuses with `suggestionGone`.\
+**Decision:** `IPlanRules.Suggestions` (BR-024) runs for the shown year from today on (none for past years) and travels in every year and edit answer, each with its dates and the booking each would get, so pointing at one reuses the grid's drag preview; the UI subtracts nothing. `planner.suggestion.book {year, from, to}` recomputes the year's suggestions and books one exactly matching, else refuses with `suggestionGone`.\
 **Rejected alternatives:** computing in the UI — the UI would hold a rule · a separate `planner.suggestions.get` — a second round trip that can disagree with the year shown · sending the booking as `planner.drag` — a booked first date would turn the drag into erasing · an optimiser over the whole year — an answer to a question nobody asked.\
 **Consequences:** each year answer computes the suggestions once (NFR-009); the list changes after every edit.
 
@@ -94,7 +94,7 @@ Project-wide ones live in `docs/decisions/`. **Owner** = hard to undo, cost or s
 **Context:** The person saves the booked year and imports it into Outlook as its own calendar (decisions 7, 10, vision v1.5.0). Outlook opens a file with X-WR-CALNAME as its own calendar, promises no update of plain appointments on a second import, wants DATE values with an exclusive end for all-day entries and X-MICROSOFT-CDO-BUSYSTATUS:OOF for out of office; the new Outlook has no COM. The page may not download, and Domain and Application use no files.\
 **Decision:** The domain gives the entries (BR-025). Application's `HolidayCalendar` writes the text: VCALENDAR 2.0 with PRODID and X-WR-CALNAME «Ferien 2027»; per entry a VEVENT with UID built from the year and dates only, DTSTAMP, SUMMARY «Ferien» or «Ferien ½ Tag», DTSTART/DTEND;VALUE=DATE (end exclusive), TRANSP:OPAQUE, X-MICROSOFT-CDO-BUSYSTATUS:OOF, X-MICROSOFT-CDO-ALLDAYEVENT:TRUE; no VALARM; RFC 5545 escaping, lines folded at 75 octets, CRLF, UTF-8 without BOM. Texts come from `HostMessages.resx`. The App host shows the save dialog owned by the window («Ferien 2027.ics», `*.ics`, overwrite prompt) and writes the file. `planner.calendar.save {year}` carries the year only and answers the outcome (saved, cancelled, empty), the entry count and the file name, never the path.\
 **Rejected alternatives:** Ical.Net — a package and its transitive dependencies for ten fixed fields (ADR-001) · a WebView2 download — reopens the lockdown (ADR-006) · clipboard or COM into Outlook — cut by the owner; no COM in the new Outlook · text built in the UI and written by the host — the page would choose a file's content.\
-**Consequences:** the page can neither name a path nor put a byte into the file. The format subset is ours to keep; its proof is the owner's live Outlook import at M1 (AC-2.7), as no unit test exists beside the rule tests. **Owner** (security: the app writes a file outside its data folder, only where the person chooses — vision v1.5.0).
+**Consequences:** the page can neither name a path nor put a byte into the file. The format subset is ours to keep; its proof is the owner's live Outlook import at M1 (AC-2.7), as no unit test exists beside the rule tests. **Owner** (security: the app writes a file outside its data folder, only where the person chooses — vision v1.5.0; accepted 2026-12-10).
 
 ### ADR-016: The year grid — weekday placement, week numbers, the keyboard kept (feature only)
 **Context:** Rows auto-flow day 1 into column 1; no week number is sent; the grid is buttons in month groups with a hand-written roving-tabindex keyboard (002 AC-2.3).\
@@ -119,7 +119,7 @@ classDiagram
   DayOff : derived: why the date is off — publicHolidays as judged, DayPart? employerDay, WorkShare takes
   CarryOver : derived — HalfDays amount, bool typed, bool provisional
   YearLedger : derived — HalfDays yearly, carriedOver, taken, planned, left
-  Suggestion : derived — DateOnly from, to, int daysOff, HalfDays cost, HalfDays leftAfter, bookings it would make
+  Suggestion : derived — DateOnly from, to, int daysOff, HalfDays cost, bookings it would make
   CalendarEntry : derived — DateOnly from, to, bool half
   HolidayPlan --> DayStatus : with settings and public-holiday years
   DayStatus *-- DayOff
@@ -229,7 +229,7 @@ the settings in one write and an empty field removes it.
 
 ### Bridge messages (changed and new)
 ```text
-planner.year.get        (changed) counts add carriedOver; carryOver {amount, typed, provisional}; suggestions [{from, to, daysOff, cost, leftAfter, days [{date, booking}]}];
+planner.year.get        (changed) counts add carriedOver; carryOver {amount, typed, provisional}; suggestions [{from, to, daysOff, cost, days [{date, booking}]}];
                         each day: kind adds employerDay (freeDay → freeWeekday), employerDay (whole, half or null), week (ISO number), tip (was bridge),
                         onEmployerClick (set whole, set half, removed, nothing) beside onClick
 planner.preview, planner.drag, planner.click   (changed) + layer: bookings | employerDays
@@ -243,7 +243,7 @@ week.get                (changed) marks: booked, halfBooked, publicHoliday, half
 
 - **Contract:** as 002 — C# records registered once, one serializer, `Wtt.BridgeTypes` writes the declarations, so a renamed field fails verify. Edit outcomes add the entry mode's (set, set whole,
   set half, removed). **Refusals:** new `suggestionGone`, `fileNotWritten` (the save failed; nothing half-written stays); a typed carry-over outside −366…366 days → `valueOutOfRange`.
-- **Values:** amounts in half days; the UI marks a suggestion's dates from its `days`, shows its `leftAfter`, formats counts and week numbers, and never ranks, sums, subtracts or places a date by computation.
+- **Values:** amounts in half days; the UI marks a suggestion's dates from its `days`, formats counts and week numbers, and never ranks, sums, subtracts or places a date by computation.
 - **Undo:** as 002 — the reversing request of the last edit, Brückentage included; the entry mode's «Fertig», another year or a saved «Mein Jahr» drops it.
 
 ### Service Interfaces
@@ -281,9 +281,9 @@ through `wtt-cli plan` and `wtt-cli calendar` on scratch data files (both requir
 | The employer's 2027 Brückentage at hand, and classic and new Outlook on the target laptop for the import (Outlook there runs only under the owner's own mailbox, where a QA agent may not create a calendar) | Owner | M1 |
 | A time agreed for live checks that open the app on the target laptop | Owner | Phases 2–4 |
 
-### Decisions for the owner at the gate
-1. **Schema 3 is forward-only** (ADR-004, ADR-008): once the 0.8.0 Recorder has migrated the data file, 0.7.0 refuses it as newer; going back means an empty data file.
-2. **The app writes a file outside its data folder** (ADR-015, security): only through Windows' save dialog, where the person chooses, with content the host builds; the page can name neither. Then the keep/cut table (§7), its open rows first.
+### Decisions the owner took at the gate (2026-12-10)
+1. **Schema 3 is forward-only** (ADR-004, ADR-008), accepted: once the 0.8.0 Recorder has migrated the data file, 0.7.0 refuses it as newer; going back means an empty data file.
+2. **The app writes a file outside its data folder** (ADR-015, security), accepted: only through Windows' save dialog, where the person chooses, with content the host builds; the page can name neither. The keep/cut table (§7) is decided.
 
 ### Phase 1: The core knows three kinds of day off
 **Goal:** Every new rule holds on synthetic plans, a calendar file is written from them in the agreed format, and suggestions are measured fast enough — the riskiest premises (the rules,
@@ -344,7 +344,7 @@ never a file copy) into a trial folder under `%TEMP%`, outside the repository, w
 **Acceptance Criteria:**
 | AC | Criteria | Traces To |
 |----|----------|-----------|
-| AC-3.1 | AC-1.5's plan in the app, 2027 shown while today lies in 2026, lists its four stretches in AC-1.5's order, each with its dates, days off and cost («10 Tage frei für 4 Ferientage»); pointing at 20.–29.03, or focusing it by Tab, marks its dates and shows the host's days left after it (21); a click or Enter books 22.–25.03, the list changes, «Rückgängig» restores bookings and list | FR-018, UC-013, BR-024 |
+| AC-3.1 | AC-1.5's plan in the app, 2027 shown while today lies in 2026, lists its four stretches in AC-1.5's order, each with its dates, days off and cost («10 Tage frei für 4 Ferientage»); pointing at 20.–29.03, or focusing it by Tab, marks its dates in the year; a click or Enter books 22.–25.03, the list changes, «Rückgängig» restores bookings and list | FR-018, UC-013, BR-024 |
 | AC-3.2 | Last year lists none; this year lists only stretches from today on; with yearly days 2 in 2027, only 06.–09.05; no entry shows a cost of 0 or above the days left | FR-018, BR-024 |
 | AC-3.3 | With the year booked through `wtt-cli plan` on the same file while the app shows it, a click on a stretch no longer offered says so, books nothing and shows the current list | FR-018, UC-013 |
 | AC-3.4 | «Kalenderdatei» for AC-1.7's plan opens Windows' save dialog with «Ferien 2027.ics»; the saved file equals the CLI's but for DTSTAMP; the message says it is a copy and how to renew it; cancelling writes nothing; a year with nothing booked says so without a dialog; a network probe sees no connection meanwhile | FR-020, UC-014, BR-025 |
@@ -391,9 +391,9 @@ new screens), `docs/architecture.md`, CLAUDE.md (test count, `wtt-cli calendar`,
 | K14 | Calendar entries joined across weekends, public holidays, Brückentage and free weekdays | One entry per absence | design A | Cut (owner): one entry per booked run of working days, a half day alone (BR-025) |
 | K15 | Suggestions across New Year | Christmas to early January | design A | Cut (owner): they stop at 31.12. |
 | K16 | Alternatives around one holiday (e.g. the 9-day Auffahrt week beside 06.–09.05) | More choice | design A | Cut (owner) |
-| K17 | A suggestion no longer offered is refused with a message and the list refreshed | The list may be older than the plan | agent (how) | Open for the owner |
-| K18 | Showing a year also requests the year before's public holidays when not stored (more requests than 002, inside NFR-001's allowance) | The Übertrag counts them | agent (how) | Open for the owner |
-| K19 | Years before the first booking or typed number carry nothing | A year never planned in the app would carry all its days | agent (how) | Open for the owner |
-| K20 | «Kalenderdatei» on a year with nothing booked says so and opens no dialog | An empty calendar helps nobody | agent (how) | Open for the owner |
-| K21 | Each suggestion shows the days left after booking it | Cost against what remains, before the click | agent (how) | Open for the owner |
-| K22 | «Fertig» ends the entry mode and with it the undo of its last change | Undo keeps only the last change of the mode in view | agent (how) | Open for the owner |
+| K17 | A suggestion no longer offered is refused with a message and the list refreshed | The list may be older than the plan | agent (how) | Keep (owner) |
+| K18 | Showing a year also requests the year before's public holidays when not stored (more requests than 002, inside NFR-001's allowance) | The Übertrag counts them | agent (how) | Keep (owner) |
+| K19 | Years before the first booking or typed number carry nothing | A year never planned in the app would carry all its days | agent (how) | Keep (owner) |
+| K20 | «Kalenderdatei» on a year with nothing booked says so and opens no dialog | An empty calendar helps nobody | agent (how) | Keep (owner) |
+| K21 | Each suggestion shows the days left after booking it | Cost against what remains, before the click | agent (how) | Cut (owner): a suggestion shows its dates, days off and cost |
+| K22 | «Fertig» ends the entry mode and with it the undo of its last change | Undo keeps only the last change of the mode in view | agent (how) | Keep (owner) |
