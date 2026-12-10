@@ -12,6 +12,10 @@
 
     -Publish publishes the app and the Recorder self-contained for win-x64 into one folder.
     -Installer also compiles installer\wtt.iss with Inno Setup into artifacts\installer\wtt-setup.exe.
+    -Install, with -Installer, then runs that installer for this user over the installed app: the deliberate
+    exception to the guard above. Before the installer's window opens it says whether this build's Recorder will
+    convert the own data file to a newer schema — for good: the version installed before cannot open it afterwards —
+    and Cancel in the installer's window leaves everything as it is. A per-machine installation is left alone.
 
     -Trial tries this build on a copy of the person's own data: it takes a consistent copy of
     %LocalAppData%\WorkTimeTracker\wtt.db with SQLite's own backup (the file opened read-only, never copied
@@ -29,6 +33,8 @@
     pwsh tools/run.ps1 -Installer -Version 0.2.0
 .EXAMPLE
     pwsh tools/run.ps1 -Installer -SkipPublish -PublishDir C:\somewhere\published
+.EXAMPLE
+    pwsh tools/run.ps1 -Installer -Install -Version 0.8.0   # build 0.8.0 and install it over the installed app
 #>
 [CmdletBinding()]
 param(
@@ -40,7 +46,8 @@ param(
     [switch] $SkipPublish,
     [string] $Version = '0.0.0',
     [string] $PublishDir,
-    [switch] $Trial
+    [switch] $Trial,
+    [switch] $Install
 )
 
 $ErrorActionPreference = 'Stop'
@@ -121,14 +128,82 @@ function Publish-Programs {
     }
 }
 
+$installerFolder = Join-Path $root 'artifacts/installer'
+$installerFile = Join-Path $installerFolder 'wtt-setup.exe'
+
 function Build-Installer {
     $compiler = Find-InnoCompiler
     $script = Join-Path $root 'installer/wtt.iss'
-    $output = Join-Path $root 'artifacts/installer'
     Invoke-Native 'Compile installer' {
-        & $compiler /Qp "/DPublishDir=$((Resolve-Path $PublishDir).Path)" "/DAppVersion=$Version" "/DOutputDir=$output" $script
+        & $compiler /Qp "/DPublishDir=$((Resolve-Path $PublishDir).Path)" "/DAppVersion=$Version" "/DOutputDir=$installerFolder" $script
     }
-    Write-Host "Installer: $(Join-Path $output 'wtt-setup.exe')" -ForegroundColor Green
+    Write-Host "Installer: $installerFile" -ForegroundColor Green
+}
+
+# The installer's own entry in Windows' installed apps (installer\wtt.iss: AppId plus Inno Setup's _is1), per user
+# in HKCU and per machine in HKLM; its DisplayVersion is the AppVersion it was built with.
+$uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{1D5BCBB4-EF22-42AE-B744-B03AA9CF1ACF}_is1'
+
+function Get-InstalledVersion {
+    param([Microsoft.Win32.RegistryKey] $Hive)
+    $key = $Hive.OpenSubKey($uninstallKey)
+    if (-not $key) { return $null }
+    try { return [string] $key.GetValue('DisplayVersion') }
+    finally { $key.Dispose() }
+}
+
+# Says, before anything changes, what this build's Recorder will do to the own data file: migrations are forward-only.
+function Write-DataFileNotice {
+    param([string] $InstalledVersion)
+    $ownDataFile = Join-Path $ownDataFolder 'wtt.db'
+    if (-not (Test-Path -LiteralPath $ownDataFile -PathType Leaf)) {
+        Write-Host "There is no data file yet; the Recorder starts one: $ownDataFile"
+        return
+    }
+
+    $binaries = (Resolve-Path $PublishDir).Path
+    $buildSchema = Get-BuildSchemaVersion -Binaries $binaries
+    $fileSchema = Get-SchemaVersion -Path $ownDataFile -Binaries $binaries
+    if ($fileSchema -ge $buildSchema) {
+        Write-Host "Your data file has schema $fileSchema, as $Version expects: its format stays as it is."
+        return
+    }
+
+    $before = if ($InstalledVersion) { $InstalledVersion } else { 'the version installed before' }
+    Write-Host @"
+
+Your data file will be converted to the new format for good. Once the installer has started the $Version
+Recorder, it moves the file from schema $fileSchema to schema $buildSchema within a minute, and $before cannot open
+it afterwards: going back would mean an empty data file.
+To keep everything as it is, choose Cancel in the installer's window.
+    $ownDataFile
+
+"@ -ForegroundColor Yellow
+}
+
+# Runs the built installer for this user over the installed app and waits for it; the installer stops the Recorder and
+# the app, replaces the programs and starts the new Recorder, which migrates the data file.
+function Install-Built {
+    if (-not (Test-Path -LiteralPath $installerFile -PathType Leaf)) { throw "There is no installer to run: $installerFile" }
+    $installed = Get-InstalledVersion ([Microsoft.Win32.Registry]::CurrentUser)
+    if (-not $installed -and (Get-InstalledVersion ([Microsoft.Win32.Registry]::LocalMachine))) {
+        throw 'Work Time Tracker is installed for all users (the per-machine fallback); -Install updates only an installation for this user. Nothing was started.'
+    }
+
+    $over = if ($installed) { "over the installed $installed" } else { '(no installed version found)' }
+    Write-Host "==> Install $Version for this user $over" -ForegroundColor Cyan
+    Write-DataFileNotice -InstalledVersion $installed
+    $setup = Start-Process -FilePath $installerFile -ArgumentList '/CURRENTUSER' -Wait -PassThru
+    if ($setup.ExitCode -eq 2) {
+        Write-Host 'Cancelled before installing: the installed app and your data file are as they were.'
+        return
+    }
+
+    if ($setup.ExitCode -ne 0) {
+        throw "The installer ended with exit code $($setup.ExitCode) (Inno Setup's codes); its log is in %TEMP%\Setup Log *.txt."
+    }
+
+    Write-Host "Installed: Work Time Tracker $Version, for this user. Its Recorder runs and keeps the data file up to date." -ForegroundColor Green
 }
 
 function Build-Locally {
@@ -235,7 +310,10 @@ function New-SqliteConnection {
             'X86' { 'win-x86' }
             default { 'win-x64' }
         }
-        [void][System.Runtime.InteropServices.NativeLibrary]::Load((Join-Path $Binaries "runtimes/$architecture/native/e_sqlite3.dll"))
+        # A build folder keeps the native library per runtime; a publish for one runtime puts it beside the programs.
+        $native = Join-Path $Binaries "runtimes/$architecture/native/e_sqlite3.dll"
+        if (-not (Test-Path -LiteralPath $native -PathType Leaf)) { $native = Join-Path $Binaries 'e_sqlite3.dll' }
+        [void][System.Runtime.InteropServices.NativeLibrary]::Load($native)
         foreach ($assembly in 'SQLitePCLRaw.core', 'SQLitePCLRaw.provider.e_sqlite3', 'SQLitePCLRaw.batteries_v2', 'Microsoft.Data.Sqlite') {
             Add-Type -Path (Join-Path $Binaries "$assembly.dll")
         }
@@ -293,7 +371,7 @@ function Write-TrialCalendar {
 }
 
 function Start-Trial {
-    if ($Data -or $Publish -or $Installer) { throw '-Trial chooses its own data folder; it cannot be combined with -Data, -Publish or -Installer.' }
+    if ($Data -or $Publish -or $Installer -or $Install) { throw '-Trial chooses its own data folder; it cannot be combined with -Data, -Publish, -Installer or -Install.' }
     $ownDataFile = Join-Path $ownDataFolder 'wtt.db'
     if (-not (Test-Path -LiteralPath $ownDataFile -PathType Leaf)) { throw "There is no data file to try: $ownDataFile" }
     $trialFolder = Join-Path $env:TEMP "wtt-trial/$(Get-Date -Format 'yyyyMMdd-HHmmss')"
@@ -316,9 +394,13 @@ function Start-Trial {
 if ($Trial) {
     Start-Trial
 }
+elseif ($Install -and (-not $Installer -or $Data -or $Version -eq '0.0.0')) {
+    throw '-Install runs the installer -Installer builds, over the installed app and its own data folder: use -Installer -Install -Version <major.minor.patch>, without -Data.'
+}
 elseif ($Publish -or $Installer) {
     if (-not $SkipPublish) { Publish-Programs }
     if ($Installer) { Build-Installer }
+    if ($Install) { Install-Built }
 }
 else {
     Start-Locally
