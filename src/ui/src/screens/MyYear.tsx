@@ -29,6 +29,8 @@ interface Draft {
   readonly pensum: string;
   readonly weekdays: readonly WeekdayUse[];
   readonly yearlyDays: string;
+  /** The typed Übertrag; empty while the proposal applies. */
+  readonly carryOver: string;
   readonly canton: Canton | null;
 }
 
@@ -42,18 +44,25 @@ function draftOf(settings: PlannerSettingsView, words: Words): Draft {
     pensum: String(settings.pensum),
     weekdays: settings.weekdays,
     yearlyDays: settings.yearlyDays === null ? '' : words.formats.halfDays(settings.yearlyDays),
+    carryOver: settings.carryOver.typed === null ? '' : words.formats.halfDays(settings.carryOver.typed),
     canton: settings.canton,
   };
 }
 
+/** An optional field in half days: null while empty, the number typed, or undefined when it does not read as one. */
+function halfDaysOf(text: string, words: Words): number | null | undefined {
+  return text.trim() === '' ? null : (words.formats.readHalfDays(text) ?? undefined);
+}
+
 /**
- * The draft as the host reads it, or null when the Pensum or the yearly days do not read as numbers. The carry-over goes
- * back as the host gave it: a typed number stays typed, none keeps the proposal.
+ * The draft as the host reads it, or null when the Pensum, the yearly days or the Übertrag do not read as numbers. An
+ * empty Übertrag goes as null, so the proposal applies and a number typed before is removed.
  */
-function inputOf(year: number, draft: Draft, carryOver: number | null, words: Words): PlannerSettingsInput | null {
+function inputOf(year: number, draft: Draft, words: Words): PlannerSettingsInput | null {
   const pensum = words.formats.readWhole(draft.pensum);
-  const yearlyDays = draft.yearlyDays.trim() === '' ? null : words.formats.readHalfDays(draft.yearlyDays);
-  if (pensum === null || (draft.yearlyDays.trim() !== '' && yearlyDays === null)) {
+  const yearlyDays = halfDaysOf(draft.yearlyDays, words);
+  const carryOver = halfDaysOf(draft.carryOver, words);
+  if (pensum === null || yearlyDays === undefined || carryOver === undefined) {
     return null;
   }
 
@@ -61,7 +70,8 @@ function inputOf(year: number, draft: Draft, carryOver: number | null, words: Wo
 }
 
 /**
- * «Mein Jahr» of the shown year: Pensum, each weekday working or free, yearly holiday days (empty: prefilled), canton,
+ * «Mein Jahr» of the shown year: Pensum, each weekday working or free, yearly holiday days (empty: prefilled), the
+ * Übertrag (empty: last year's remaining days, as the host proposes them), canton,
  * the public holidays to tick, whether they are loaded with the way to load them again, and their source.
  */
 export function MyYear({ year, revision, load, onClose, onChanged, onTick }: MyYearProps) {
@@ -112,7 +122,7 @@ export function MyYear({ year, revision, load, onClose, onChanged, onTick }: MyY
 
   const save = async (event: Event): Promise<void> => {
     event.preventDefault();
-    const input = inputOf(year, draft, settings.carryOver.typed, words);
+    const input = inputOf(year, draft, words);
     if (input === null) {
       setOutcome({ kind: 'unreadable' });
       return;
@@ -201,6 +211,21 @@ export function MyYear({ year, revision, load, onClose, onChanged, onTick }: MyY
             onInput={(event) => edit({ yearlyDays: event.currentTarget.value })}
           />
           <small class="hint">{texts.prefilled(formats.halfDays(settings.prefilledYearlyDays))}</small>
+        </label>
+        <label class="field">
+          <span>{texts.carryOver}</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            size={5}
+            value={draft.carryOver}
+            placeholder={formats.halfDays(settings.carryOver.proposal)}
+            onInput={(event) => edit({ carryOver: event.currentTarget.value })}
+          />
+          <small class="hint">
+            {texts.carryOverProposal(formats.halfDays(settings.carryOver.proposal), settings.carryOver.provisional)}
+          </small>
         </label>
         <label class="field">
           <span>{texts.canton}</span>

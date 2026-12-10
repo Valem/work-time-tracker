@@ -115,7 +115,11 @@ export const german: Language = {
     taken: 'Bezogen',
     planned: 'Geplant',
     left: 'Übrig',
+    carriedOver: 'Übertrag',
+    provisional: 'vorläufig',
     meter: (taken, planned, yearly) => `${taken} bezogen und ${planned} geplant von ${yearly} Ferientagen`,
+    meterCarriedOver: (taken, planned, yearly, carriedOver) =>
+      `${taken} bezogen und ${planned} geplant von ${yearly} Ferientagen und ${carriedOver} Übertrag`,
     live: (span, change, left) => `${span}: ${change} → übrig ${left}`,
     layout: 'Monate anordnen',
     columns: 'Monate als Spalten',
@@ -178,6 +182,9 @@ export const german: Language = {
     free: 'frei',
     yearlyDays: 'Ferientage pro Jahr',
     prefilled: (days) => `leer lassen für ${days} (20 × Pensum)`,
+    carryOver: 'Übertrag aus dem Vorjahr (Tage)',
+    carryOverProposal: (days, provisional) =>
+      `leer lassen für ${days} (Rest des Vorjahres${provisional ? ', vorläufig' : ''})`,
     canton: 'Kanton (für Feiertage)',
     noCanton: '– kein Kanton –',
     cantonHint: 'Ein anderer Kanton löscht die gewährten Feiertage ab diesem Jahr.',
@@ -191,8 +198,9 @@ export const german: Language = {
     saving: 'Wird gespeichert …',
     saved: 'Gespeichert.',
     unreadable:
-      'Bitte das Pensum als ganze Zahl und die Ferientage in halben Tagen eingeben, zum Beispiel 16.5. Nichts wurde gespeichert.',
-    outOfRange: 'Das Pensum liegt zwischen 1 und 100 %, die Ferientage zwischen 0 und 366. Nichts wurde gespeichert.',
+      'Bitte das Pensum als ganze Zahl, die Ferientage und den Übertrag in halben Tagen eingeben, zum Beispiel 16.5. Nichts wurde gespeichert.',
+    outOfRange:
+      'Das Pensum liegt zwischen 1 und 100 %, die Ferientage zwischen 0 und 366, der Übertrag zwischen −366 und 366. Nichts wurde gespeichert.',
   },
   loads: {
     noCanton: 'Feiertage nicht geladen: kein Kanton gewählt – bitte unter «Mein Jahr» wählen.',

@@ -1167,6 +1167,14 @@ input {
   color: var(--stopped);
 }
 
+/* «vorläufig» beside the Übertrag: a word, not a colour, says the figure may still change. */
+.count-note {
+  margin-left: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
 .meter {
   display: flex;
   flex: 1 1 8rem;

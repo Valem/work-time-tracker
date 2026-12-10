@@ -158,7 +158,13 @@ export interface Planner {
   readonly taken: string;
   readonly planned: string;
   readonly left: string;
+  /** «Übertrag»: last year's remaining days, proposed or typed, added to this year's. */
+  readonly carriedOver: string;
+  /** Beside the Übertrag while its proposal may still change: last year's public holidays are missing. */
+  readonly provisional: string;
   readonly meter: (taken: string, planned: string, yearly: string) => string;
+  /** The meter where an Übertrag shows: taken and planned of the yearly days and the Übertrag together. */
+  readonly meterCarriedOver: (taken: string, planned: string, yearly: string, carriedOver: string) => string;
   /** While dragging: the dates covered, the change in days and what is left after it. */
   readonly live: (span: string, change: string, left: string) => string;
   readonly layout: string;
@@ -213,6 +219,10 @@ export interface MyYear {
   readonly free: string;
   readonly yearlyDays: string;
   readonly prefilled: (days: string) => string;
+  /** The Übertrag field: a typed number of days, or empty for the proposal. */
+  readonly carryOver: string;
+  /** Under the Übertrag field: what an empty field takes — last year's remaining days, maybe still provisional. */
+  readonly carryOverProposal: (days: string, provisional: boolean) => string;
   readonly canton: string;
   readonly noCanton: string;
   readonly cantonHint: string;

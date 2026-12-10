@@ -34,3 +34,7 @@ export const lacksMinimumText: Language = { ...german, week: weekWithoutMinimum 
 const { eveningUse: _eveningUse, ...segmentsWithoutOne } = german.segments;
 // @ts-expect-error A language lacking the name of one kind on a timeline is no language.
 export const lacksSegmentName: Language = { ...german, segments: segmentsWithoutOne };
+
+const { carriedOver: _carriedOver, ...plannerWithoutCarriedOver } = german.planner;
+// @ts-expect-error A language lacking «Übertrag» in the counts is no language.
+export const lacksCarriedOverText: Language = { ...german, planner: plannerWithoutCarriedOver };

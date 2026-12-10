@@ -354,10 +354,24 @@ public sealed class HolidayPlanner(
             rules.Suggestions(view.Year, view.Today, facts));
     }
 
-    private async Task<LoadState> LoadStateAsync(int year, PlanFacts facts) =>
-        facts.Settings.InForceOn(PlanSettings.StartOf(year)).Canton is { } canton
-            ? await loads.StateOfAsync(canton, year)
-            : LoadState.NoCanton;
+    /// <summary>
+    /// The state of the year's public holidays — loading, too, while the year before's are, since its carry-over proposal
+    /// reads them: whoever shows the year asks again until both have settled.
+    /// </summary>
+    private async Task<LoadState> LoadStateAsync(int year, PlanFacts facts)
+    {
+        var state = CantonOn(year, facts) is { } canton ? await loads.StateOfAsync(canton, year) : LoadState.NoCanton;
+        if (state.Status != LoadStatus.Loading
+            && CantonOn(year - 1, facts) is { } cantonBefore
+            && (await loads.StateOfAsync(cantonBefore, year - 1)).Status == LoadStatus.Loading)
+        {
+            return LoadState.Loading;
+        }
+
+        return state;
+    }
+
+    private static Canton? CantonOn(int year, PlanFacts facts) => facts.Settings.InForceOn(PlanSettings.StartOf(year)).Canton;
 
     /// <summary>Today and the years the switch reaches; refuses a year outside them.</summary>
     private async Task<PlannerView> ViewOfAsync(int year)
