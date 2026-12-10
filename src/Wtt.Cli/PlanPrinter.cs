@@ -30,7 +30,7 @@ internal static class PlanPrinter
 
     /// <summary>
     /// «Mein Jahr», the load state, the counts — the carry-over among them where it is not 0 or is typed — and the dates
-    /// listed: by default each one booked, with a public holiday, a Brückentag or a Tipp («bridge day»).
+    /// listed: by default each one booked, with a public holiday, a Brückentag or a Tipp.
     /// </summary>
     public static void PrintPlan(YearPlan plan, SettingsView settings, IReadOnlyList<DayStatus>? days, TextWriter output)
     {
@@ -154,7 +154,7 @@ internal static class PlanPrinter
         var marks = new List<string>();
         if (status.Tip)
         {
-            marks.Add("bridge day");
+            marks.Add("Tipp");
         }
 
         if (status.Off.EmployerDay is { } employerDay)

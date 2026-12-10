@@ -1,6 +1,6 @@
 # Planner Suggestions — Technical Concept
 
-**Version:** v1.0.1 · **Feature:** 005-planner-suggestions · **Brief:** [brief.md](brief.md) v1.0.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.5.0 · **Builds on:** [002 concept](../002-holiday-planner/concept.md) v1.1.7, [003 concept](../003-today-and-week/concept.md) v1.2.1
+**Version:** v1.0.2 · **Feature:** 005-planner-suggestions · **Brief:** [brief.md](brief.md) v1.0.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.5.0 · **Builds on:** [002 concept](../002-holiday-planner/concept.md) v1.1.7, [003 concept](../003-today-and-week/concept.md) v1.2.1
 
 ## 1. Executive Context
 
@@ -307,7 +307,7 @@ FR-017 (Übertrag), FR-018 (Vorschläge), FR-020 (Kalenderdatei), UC-006, UC-012
 | AC-1.5 | ZH 2027, 100 %, 25 days, today 04.01.2027, nothing booked: the suggestions are exactly 06.–09.05 (4 days for 1), 20.–29.03 (10 for 4), 15.–23.05 (9 for 4), in that order; with a Brückentag on Fri 07.05: 01.–09.05 (9 for 3), 20.–29.03, 15.–23.05; with yearly 2: only 06.–09.05; with today 2026-12-10, 01.–10.01 (10 for 5) follows the three as fourth; for 2026 shown with today 2027-01-04: none. On the target laptop 100 runs of the year's suggestions take at most 50 ms each | FR-018, BR-024 |
 | AC-1.6 | `--book-suggestion 2027-03-20:2027-03-29` books 22.–25.03 whole (+4, left 21) and `--undo` restores it; a second booking of the same range is refused `suggestionGone` and changes nothing | FR-018, BR-024, BR-018 |
 | AC-1.7 | ZH 2027 with 30.03–02.04 and 05.04 booked whole, 19.04 booked with Sechseläuten ticked, 05.05 and 07.05 booked: `wtt-cli calendar --year 2027 --out f.ics` writes 5 VEVENTs — 30.03–02.04 (DTEND 20270403), 05.04, 19.04 «Ferien ½ Tag», 05.05, 07.05 — with X-WR-CALNAME «Ferien 2027», OOF, TRANSP:OPAQUE, no VALARM; every line ends in CRLF and is at most 75 octets; the file holds no SID, user name or path | FR-020, BR-025 |
-| AC-1.8 | A copy of a 0.7.0 data file opened by the new Recorder is at schema 3 within 60 s; `wtt-cli weeks --no-import` and `wtt-cli plan` for 2026 and 2027 print exactly as 0.7.0 does for that file (outcome 8); a 0.7.0 build then refuses the file as newer and leaves it unchanged | FR-016, FR-017, BR-015, BR-017 |
+| AC-1.8 | A copy of a 0.7.0 data file opened by the new Recorder is at schema 3 within 60 s; `wtt-cli weeks --no-import` prints exactly as 0.7.0 does for that file, and `wtt-cli plan` does too, but for the hint's name («Tipp»), for every year whose year before leaves no days; where it leaves days, the year differs only by its Übertrag and what is left (outcome 8); a 0.7.0 build then refuses the file as newer and leaves it unchanged | FR-016, FR-017, BR-015, BR-017 |
 | AC-1.9 | Verify passes with 25 rule tests and the architecture test; the UI type check passes against the renamed contract | FR-016, FR-018, BR-021, BR-024 |
 
 ### Phase 2: Brückentage and Übertrag in the app

@@ -43,7 +43,7 @@ internal static class CliApp
           plan             Saves Mein Jahr for the year (with --pensum or --carry-over), applies the gestures
                            in the order given as the app does, then prints Mein Jahr, the counts with the
                            carry-over where it is not 0 or is typed, and the year's booked, public-holiday,
-                           Brückentag and bridge days (the app's «Tipp»). Never sends a request.
+                           Brückentag and Tipp days. Never sends a request.
           calendar         Writes the year's booked holidays as the app's «Kalenderdatei» does: one
                            iCalendar file (UTF-8, CRLF) with an all-day entry per run of whole days and one
                            per half day. Writes nothing for a year without a booking that counts.
