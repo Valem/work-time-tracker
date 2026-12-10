@@ -17,7 +17,7 @@ public sealed class SqlitePlanStore(SqliteDatabase database, TimeProvider clock)
     public Task<PlanInputs> ReadAsync(DateOnly from, DateOnly to)
     {
         using var connection = database.Connect();
-        return Task.FromResult(new PlanInputs(ReadSettings(connection), ReadBookings(connection, from, to), ReadTicks(connection, from, to)));
+        return Task.FromResult(new PlanInputs(ReadSettings(connection), ReadBookings(connection, from, to), ReadTicks(connection, from, to), new Dictionary<DateOnly, DayPart>(), []));
     }
 
     public Task ApplyAsync(PlanChange change)

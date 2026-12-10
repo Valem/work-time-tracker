@@ -45,7 +45,7 @@ internal static class PlanPrinter
         output.WriteLine();
 
         var listed = days ?? [.. plan.Months.SelectMany(month => month.Days).Select(day => day.Status)
-            .Where(status => status.Booking is not null || status.Holiday is not null || status.Bridge)];
+            .Where(status => status.Booking is not null || !status.Off.IsEmpty || status.Tip)];
         output.WriteLine(Row(DayRow, "Day", "Kind", "Share", "Booking", "Counted", "Marks"));
         foreach (var status in listed)
         {
@@ -114,20 +114,22 @@ internal static class PlanPrinter
     private static string Marks(DayStatus status)
     {
         var marks = new List<string>();
-        if (status.Bridge)
+        if (status.Tip)
         {
             marks.Add("bridge day");
         }
 
-        if (status.Holiday is { } holiday)
+        if (status.Off.EmployerDay is { } employerDay)
         {
-            marks.AddRange(holiday.Entries.Select(onDay =>
-            {
-                var entry = onDay.Entry;
-                var judged = entry.CountsByItself ? "counts" : onDay.Ticked ? "ticked, counts" : "offered";
-                return $"{entry.NameIn(Language)} ({Kind(entry.Kind)}, {Reach(entry.Reach)}, {Share(entry.Share)}, {judged})";
-            }));
+            marks.Add($"Brückentag ({Share(employerDay)})");
         }
+
+        marks.AddRange(status.Off.PublicHolidays.Select(onDay =>
+        {
+            var entry = onDay.Entry;
+            var judged = entry.CountsByItself ? "counts" : onDay.Ticked ? "ticked, counts" : "offered";
+            return $"{entry.NameIn(Language)} ({Kind(entry.Kind)}, {Reach(entry.Reach)}, {Share(entry.Share)}, {judged})";
+        }));
 
         return string.Join("; ", marks);
     }
@@ -146,7 +148,8 @@ internal static class PlanPrinter
     private static string DayKindText(DayKind kind) => kind switch
     {
         DayKind.Weekend => "weekend",
-        DayKind.FreeDay => "free day",
+        DayKind.FreeWeekday => "free day",
+        DayKind.EmployerDay => "Brückentag",
         DayKind.PublicHoliday => "public holiday",
         _ => "workday",
     };

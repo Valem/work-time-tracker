@@ -88,9 +88,9 @@ internal static class PlanViews
         if (status.Kind == DayKind.PublicHoliday)
         {
             var kind = status.PublicHolidayShare == WorkShare.Whole ? MarkKind.PublicHoliday : MarkKind.HalfPublicHoliday;
-            marks.Add(new DayMark(kind, [.. status.CountingHolidays.Select(NameOf).Distinct(StringComparer.Ordinal)]));
+            marks.Add(new DayMark(kind, [.. status.CountingPublicHolidays.Select(NameOf).Distinct(StringComparer.Ordinal)]));
         }
-        else if (status.Kind == DayKind.FreeDay)
+        else if (status.Kind == DayKind.FreeWeekday)
         {
             marks.Add(new DayMark(MarkKind.FreeDay, []));
         }
@@ -113,7 +113,8 @@ internal static class PlanViews
 
         return new PlanChange(
             [.. request.Days.Select(day => new BookingChange(Date(day.Date), DayPartOf(day.Before), DayPartOf(day.After)))],
-            [.. request.Ticks.Select(tick => new TickChange(Date(tick.Date), DayPartOf(tick.Share), tick.Before, tick.After))]);
+            [.. request.Ticks.Select(tick => new TickChange(Date(tick.Date), DayPartOf(tick.Share), tick.Before, tick.After))],
+            []);
     }
 
     public static MonthLayout LayoutOf(YearLayout layout) => layout == YearLayout.Rows ? MonthLayout.Rows : MonthLayout.Columns;
@@ -129,7 +130,8 @@ internal static class PlanViews
             {
                 DayKind.Workday => DayType.Workday,
                 DayKind.Weekend => DayType.Weekend,
-                DayKind.FreeDay => DayType.FreeDay,
+                DayKind.FreeWeekday => DayType.FreeDay,
+                DayKind.EmployerDay => DayType.EmployerDay,
                 DayKind.PublicHoliday => DayType.PublicHoliday,
                 _ => throw new ArgumentOutOfRangeException(nameof(day), status.Kind, "Unknown day kind."),
             },
@@ -137,9 +139,9 @@ internal static class PlanViews
             PartOf(status.Booking),
             status.Counted.Value,
             ShareOf(status.PublicHolidayShare),
-            [.. (status.Holiday?.Entries ?? []).Select(onDay => new PublicHolidayView(
+            [.. (status.Off.PublicHolidays).Select(onDay => new PublicHolidayView(
                 NameOf(onDay.Entry), PartOf(onDay.Entry.Share), onDay.Counts, onDay.Entry.Offered, onDay.Ticked))],
-            status.Bridge,
+            status.Tip,
             day.Past,
             day.Today,
             day.OnClick switch
@@ -171,7 +173,7 @@ internal static class PlanViews
         var entry = edit.Year.Months
             .SelectMany(month => month.Days)
             .Where(day => day.Status.Date == tick.Date)
-            .SelectMany(day => day.Status.Holiday?.Entries ?? [])
+            .SelectMany(day => day.Status.Off.PublicHolidays)
             .FirstOrDefault(onDay => onDay.Entry.Share == tick.Share);
         return entry is null ? null : NameOf(entry.Entry);
     }

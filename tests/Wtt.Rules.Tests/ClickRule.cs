@@ -27,7 +27,7 @@ public sealed class ClickRule
             var sechselaeuten = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(Zurich2027);
             sechselaeuten.Tick("2027-04-19");
             Assert.Equal([DayPart.Half, null], Clicks(sechselaeuten, "2027-04-19", 2));
-            Assert.True(sechselaeuten.Status("2027-04-19").Holiday!.Ticked);
+            Assert.True(sechselaeuten.Status("2027-04-19").Off.Ticked);
         });
 
         rule.Check("where the work share is a half a whole booking goes to none, the tick staying", () =>
@@ -43,7 +43,7 @@ public sealed class ClickRule
         {
             var offered = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(Zurich2027);
             Assert.Equal([DayPart.Whole, DayPart.Half, null], Clicks(offered, "2027-04-19", 3));
-            Assert.False(offered.Status("2027-04-19").Holiday!.Ticked);
+            Assert.False(offered.Status("2027-04-19").Off.Ticked);
         });
 
         rule.Check("a click never changes a tick: a holiday of a kind not known, and two entries on one date, are booked, not ticked", () =>
@@ -66,7 +66,7 @@ public sealed class ClickRule
             Assert.Empty(twoEntries.Click("2026-05-01").Ticks);
             Assert.Equal(
                 [false, true],
-                twoEntries.Status("2026-05-01").Holiday!.Entries.OrderBy(entry => entry.Entry.Share).Select(entry => entry.Ticked));
+                twoEntries.Status("2026-05-01").Off.PublicHolidays.OrderBy(entry => entry.Entry.Share).Select(entry => entry.Ticked));
         });
 
         rule.Check("anywhere else a click changes nothing: a weekend, a free day, a public holiday that counts, a booking on a free day", () =>
@@ -92,6 +92,6 @@ public sealed class ClickRule
     private static (bool Ticked, DayPart? Booking) Ticked(PlanScenario plan, string date)
     {
         var status = plan.Status(date);
-        return (status.Holiday?.Ticked ?? false, status.Booking);
+        return (status.Off.Ticked, status.Booking);
     }
 }

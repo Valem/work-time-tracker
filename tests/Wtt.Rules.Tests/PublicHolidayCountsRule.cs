@@ -75,18 +75,18 @@ public sealed class PublicHolidayCountsRule
             Assert.Equal((false, WorkShare.Whole), Judged(plan));
 
             static (bool Counts, WorkShare Share) Judged(PlanScenario plan) =>
-                (plan.Status("2026-05-01").Holiday!.Counts, plan.Status("2026-05-01").Share);
+                (plan.Status("2026-05-01").Off.PublicHolidayCounts, plan.Status("2026-05-01").Share);
         });
 
         rule.Check("the holidays of the canton in force count, not those of another canton loaded", () =>
         {
             var zurich = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(aargau, Zurich2027);
             Assert.Equal((true, false), Counts(zurich, "2027-03-29"));
-            Assert.Null(zurich.Status("2027-11-11").Holiday);
+            Assert.Empty(zurich.Status("2027-11-11").Off.PublicHolidays);
 
             var bern = new PlanScenario(Settings(2027, canton: Canton.BE)).Loaded(aargau, Zurich2027);
-            Assert.Null(bern.Status("2027-03-26").Holiday);
-            Assert.Null(new PlanScenario().Loaded(aargau).Status("2027-03-26").Holiday);
+            Assert.Empty(bern.Status("2027-03-26").Off.PublicHolidays);
+            Assert.Empty(new PlanScenario().Loaded(aargau).Status("2027-03-26").Off.PublicHolidays);
         });
 
         rule.AssertAllHold();
@@ -94,5 +94,5 @@ public sealed class PublicHolidayCountsRule
 
     /// <summary>Whether a public holiday counts on the date, and whether one is offered there to tick.</summary>
     private static (bool Counts, bool Offered) Counts(PlanScenario plan, string date) =>
-        plan.Status(date).Holiday is { } holiday ? (holiday.Counts, holiday.Offered) : (false, false);
+        (plan.Status(date).Off.PublicHolidayCounts, plan.Status(date).Off.Offered);
 }

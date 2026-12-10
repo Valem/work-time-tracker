@@ -123,6 +123,7 @@ export const german: Language = {
       workday: 'Arbeitstag',
       weekend: 'Wochenende',
       freeDay: 'freier Tag',
+      employerDay: 'Brückentag',
       publicHoliday: 'Feiertag',
     },
     halfPublicHoliday: '½ Feiertag',

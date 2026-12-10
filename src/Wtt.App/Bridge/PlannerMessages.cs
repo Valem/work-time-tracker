@@ -6,12 +6,13 @@ namespace Wtt.App.Bridge;
 // week's messages; the host supplies every month, day, status, count and share, so the UI only posts gestures as dates and
 // formats the answers.
 
-/// <summary>What a date is: a public holiday that counts — also on a weekend or a free weekday — the weekend, a free weekday or a workday.</summary>
+/// <summary>What a date is: a public holiday that counts — also on a weekend or a free weekday — a Brückentag, the weekend, a free weekday or a workday.</summary>
 public enum DayType
 {
     Workday,
     Weekend,
     FreeDay,
+    EmployerDay,
     PublicHoliday,
 }
 

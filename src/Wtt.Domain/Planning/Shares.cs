@@ -24,5 +24,10 @@ public static class Shares
     /// <summary>The share left of <paramref name="share"/> once <paramref name="taken"/> is off it, never below none.</summary>
     public static WorkShare Less(this WorkShare share, WorkShare taken) => (WorkShare)Math.Max(0, (int)share - (int)taken);
 
+    /// <summary>Both shares together, never above a whole: a half and a half add up to a whole.</summary>
+    public static WorkShare Plus(this WorkShare share, WorkShare more) => (WorkShare)Math.Min((int)WorkShare.Whole, (int)share + (int)more);
+
+    public static bool IsMondayToFriday(this DateOnly date) => date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+
     public static WorkShare AsShare(this DayPart part) => (WorkShare)(int)part;
 }

@@ -55,10 +55,10 @@ public sealed class HolidayPlanner(
         var view = await ViewOfAsync(year);
         RequireInYear(year, anchor, to);
         var facts = await YearFactsAsync(year);
-        var change = rules.Drag(facts, anchor, to);
+        var change = rules.Drag(facts, anchor, to, PlanLayer.Bookings);
         var after = facts.With(change);
         return new DragPreview(
-            rules.ModeOf(facts, anchor),
+            rules.ModeOf(facts, anchor, PlanLayer.Bookings),
             change.Bookings.Select(booking => new PreviewDay(booking.Date, booking.After)).ToList(),
             rules.CountsOf(year, view.Today, after),
             Used(year, view.Today, after) - Used(year, view.Today, facts));
@@ -69,9 +69,9 @@ public sealed class HolidayPlanner(
         var view = await ViewOfAsync(year);
         RequireInYear(year, anchor, to);
         var facts = await YearFactsAsync(year);
-        var change = rules.Drag(facts, anchor, to);
+        var change = rules.Drag(facts, anchor, to, PlanLayer.Bookings);
         var kind = change.IsEmpty ? EditKind.Nothing
-            : rules.ModeOf(facts, anchor) == DragMode.Erase ? EditKind.Removed
+            : rules.ModeOf(facts, anchor, PlanLayer.Bookings) == DragMode.Erase ? EditKind.Removed
             : EditKind.Booked;
         return await EditAsync(view, facts, change, kind);
     }
@@ -81,7 +81,7 @@ public sealed class HolidayPlanner(
         var view = await ViewOfAsync(year);
         RequireInYear(year, date);
         var facts = await YearFactsAsync(year);
-        var change = rules.Click(facts, date);
+        var change = rules.Click(facts, date, PlanLayer.Bookings);
         return await EditAsync(view, facts, change, KindOf(change));
     }
 
@@ -124,8 +124,7 @@ public sealed class HolidayPlanner(
         var facts = await YearFactsAsync(year);
         var settings = facts.Settings.InForceOn(PlanSettings.StartOf(year));
         var offered = DatesOf(year)
-            .Select(date => rules.StatusOn(date, facts).Holiday)
-            .SelectMany(holiday => holiday?.Entries ?? Enumerable.Empty<HolidayOnDay>())
+            .SelectMany(date => rules.StatusOn(date, facts).Off.PublicHolidays)
             .Where(onDay => onDay.Entry.Offered)
             .Select(onDay => new OfferedHoliday(onDay.Entry, onDay.Ticked))
             .ToList();
@@ -147,7 +146,7 @@ public sealed class HolidayPlanner(
         RequireTakeable(input);
         var saved = new PlanSettings(PlanSettings.StartOf(year), input.Pensum, input.MondayToFriday, input.YearlyDays, input.Canton);
         var inputs = await plans.ReadAsync(saved.ValidFrom, DateOnly.MaxValue);
-        var facts = new PlanFacts(new SettingsBook(inputs.Settings), [], new HolidayPlan(inputs.Bookings, inputs.Ticks));
+        var facts = new PlanFacts(new SettingsBook(inputs.Settings), [], inputs.Plan, inputs.CarryOverNumbers);
         await plans.SaveSettingsAsync(saved, rules.TicksClearedBy(facts, saved));
         return await GetSettingsAsync(year);
     }
@@ -262,7 +261,7 @@ public sealed class HolidayPlanner(
             var days = new List<DayPlan>();
             for (var date = new DateOnly(view.Year, month, 1); date.Month == month; date = date.AddDays(1))
             {
-                days.Add(new DayPlan(rules.StatusOn(date, facts), Past: date < view.Today, Today: date == view.Today, OnClick: KindOf(rules.Click(facts, date))));
+                days.Add(new DayPlan(rules.StatusOn(date, facts), Past: date < view.Today, Today: date == view.Today, OnClick: KindOf(rules.Click(facts, date, PlanLayer.Bookings))));
             }
 
             months.Add(new MonthPlan(month, days));
@@ -297,7 +296,7 @@ public sealed class HolidayPlanner(
 
     private Task<PlanFacts> YearFactsAsync(int year) => FactsAsync(PlanSettings.StartOf(year), new DateOnly(year, 12, 31));
 
-    /// <summary>The facts of the dates and of their neighbours, which bridge days look at.</summary>
+    /// <summary>The facts of the dates and of their neighbours, which the Tipp looks at.</summary>
     private async Task<PlanFacts> FactsAsync(DateOnly from, DateOnly to)
     {
         var first = from.AddDays(-1);
@@ -313,7 +312,7 @@ public sealed class HolidayPlanner(
             }
         }
 
-        return new PlanFacts(settings, years, new HolidayPlan(inputs.Bookings, inputs.Ticks));
+        return new PlanFacts(settings, years, inputs.Plan, inputs.CarryOverNumbers);
     }
 
     private sealed record PlannerView(int Year, DateOnly Today, YearSwitch Switch);
