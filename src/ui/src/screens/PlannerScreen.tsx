@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, refusalCodeOf } from '../bridge/client';
 import type { EditView, Layer, Part, PreviewView, RefusalCode, RestoreRequest, YearLayout } from '../bridge/contract';
 import { useWords, type Words } from '../locale/context';
+import { CalendarFile } from './CalendarFile';
 import { CountsBar } from './CountsBar';
 import { LoadLine } from './LoadLine';
 import { MyYear } from './MyYear';
@@ -223,6 +224,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
               {language.planner.entry.start}
             </button>
           )}
+          <CalendarFile year={view.year} />
         </div>
         {myYearOpen && (
           <MyYear

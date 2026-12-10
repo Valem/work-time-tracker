@@ -36,4 +36,8 @@
     <value>Ferien ½ Tag</value>
     <comment>The title of a calendar entry of a half holiday day.</comment>
   </data>
+  <data name="CalendarFileType" xml:space="preserve">
+    <value>Kalenderdatei (*.ics)</value>
+    <comment>The save dialog's file type for the calendar file.</comment>
+  </data>
 </root>

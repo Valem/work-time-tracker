@@ -47,6 +47,9 @@ public enum RefusalCode
 
     /// <summary>The stretch to book is not among the year's suggestions any more; nothing was booked.</summary>
     SuggestionGone,
+
+    /// <summary>The calendar file could not be written where the person chose; nothing half-written stays.</summary>
+    FileNotWritten,
 }
 
 /// <summary>What the UI sends: an id it chose, one of the message types and that type's payload.</summary>
@@ -94,6 +97,7 @@ public static class BridgeContract
         BridgeRoute.For<PlannerSettingsInput, PlannerSettingsView>("planner.settings.save", handlers => handlers.Planner.SaveSettingsAsync),
         BridgeRoute.For<ReloadRequest, HolidayLoadView>("planner.reload", handlers => handlers.Planner.ReloadAsync),
         BridgeRoute.For<LayoutInput, LayoutView>("planner.layout.save", handlers => handlers.Planner.SaveLayoutAsync),
+        BridgeRoute.For<CalendarRequest, CalendarView>("planner.calendar.save", handlers => handlers.Calendar.SaveAsync),
     ]);
 
     public static IReadOnlyList<BridgeMessage> Messages { get; } = Routes.Select(route => route.Message).ToList();

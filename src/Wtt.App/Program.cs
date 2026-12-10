@@ -38,10 +38,12 @@ internal static class Program
         bool RecorderRunning() => RecorderLauncher.IsRunning(folders.Data);
         var data = Task.Run(() => AppServices.OpenAsync(folders.Data, RecorderRunning, log, clock, stopping.Token));
         _ = NeedThisYearAsync(data, clock, log);
-        var bridge = new BridgeHost(new BridgeHandlers(data, RecorderRunning, clock), log);
+        var saveDialog = new WindowSaveDialog();
+        var bridge = new BridgeHost(new BridgeHandlers(data, RecorderRunning, clock, saveDialog), log);
 
         var placements = new WindowPlacementFile(folders.Data.WindowPlacementFile, log);
         var window = new MainForm(folders, log, bridge, data, PlacementAtStart(instance, placements), WindowLook.ForThisSession());
+        saveDialog.BelongTo(window);
         instance.ComeForward += () =>
         {
             window.ComeForward();

@@ -185,6 +185,14 @@ export const german: Language = {
         removed: (span, oneDate) => (oneDate ? `${span}: kein Brückentag mehr.` : `Brückentage ${span} entfernt.`),
       },
     },
+    calendarFile: {
+      button: 'Kalenderdatei',
+      hint: (year) => `Die gebuchten Ferien ${year} als Kalenderdatei für Outlook speichern`,
+      saved: (fileName, entries, year) =>
+        `«${fileName}» gespeichert, ${entries} ${entries === 1 ? 'Eintrag' : 'Einträge'}. Die Datei ist eine Kopie: Ändern sich die Ferien, in Outlook den Kalender «Ferien ${year}» löschen und die neue Datei importieren.`,
+      empty: (year) => `${year} sind keine Ferien gebucht – keine Kalenderdatei gespeichert.`,
+      close: 'Schliessen',
+    },
     days: (amount, halfDays) => `${amount} ${Math.abs(halfDays) === 2 ? 'Tag' : 'Tage'}`,
     edits: {
       booked: (span, days) => `Ferien ${span}: ${days} eingetragen.`,
@@ -309,5 +317,6 @@ export const german: Language = {
     notOptionalHoliday: 'An diesem Tag gibt es keinen Feiertag zum Gewähren. Nichts wurde geändert.',
     noCanton: 'Ohne Kanton gibt es keine Feiertage zu laden. Bitte unter «Mein Jahr» einen wählen.',
     suggestionGone: 'Diesen Vorschlag gibt es nicht mehr. Nichts wurde gebucht.',
+    fileNotWritten: 'Die Kalenderdatei wurde nicht gespeichert. Details stehen im Fehlerprotokoll.',
   },
 };

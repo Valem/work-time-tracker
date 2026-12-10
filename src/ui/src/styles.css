@@ -1698,6 +1698,48 @@ input {
   font-weight: 600;
 }
 
+/* «Kalenderdatei»: the button at the end of the head, and the message after it in a panel under the button, over the
+   grid, so the year keeps its place. */
+
+.calendar-file {
+  position: relative;
+  font-size: 0.85rem;
+}
+
+.calendar-note {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: min(28rem, 80vw);
+  padding: 0.55rem 0.5rem 0.55rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+
+.calendar-note:empty {
+  display: none;
+}
+
+.calendar-note[data-refused] {
+  border-color: var(--stopped);
+  color: var(--stopped);
+}
+
+.calendar-note-close {
+  flex: none;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* «Mein Jahr» */
 
 .card {

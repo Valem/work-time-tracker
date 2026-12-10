@@ -213,6 +213,16 @@ export interface Planner {
       readonly removed: (span: string, oneDate: boolean) => string;
     };
   };
+  /** «Kalenderdatei»: the year's booked holidays saved as a file to import into Outlook, and the message after it. */
+  readonly calendarFile: {
+    readonly button: string;
+    readonly hint: (year: string) => string;
+    /** Saved: the file's name and entries; it is a copy, renewed by deleting the year's calendar in Outlook and importing again. */
+    readonly saved: (fileName: string, entries: number, year: string) => string;
+    /** Nothing booked in the year counts: no file, no dialog. */
+    readonly empty: (year: string) => string;
+    readonly close: string;
+  };
   /** A change of days, its size already formatted, the change in half days given for the plural: 1 Tag, 6 Tage. */
   readonly days: (amount: string, halfDays: number) => string;
   readonly edits: {
