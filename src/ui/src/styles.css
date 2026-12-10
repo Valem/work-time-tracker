@@ -18,14 +18,20 @@
   --never: #8a9097;
   --track: #ecebe6;
   --plan-cell: #efeee9;
+  --plan-dim: #5f666e;
   --plan-weekend: #dcdad3;
-  --plan-weekend-text: #8a9097;
+  --plan-weekend-text: #575d63;
   --plan-free-a: #d3d1ca;
   --plan-free-b: #e9e8e3;
-  --plan-free-text: #646b73;
-  --holiday: #3a8ccf;
+  --plan-free-text: #4d535a;
+  --plan-past-wash: color-mix(in srgb, var(--page) 60%, transparent);
+  --plan-past-text: #474d53;
+  --plan-warn: #9a5a00;
+  --holiday: #2c77b6;
+  --holiday-half: #5c9fd8;
   --holiday-text: #ffffff;
   --public: #e7a23f;
+  --public-half: #e7a23f;
   --public-text: #1d2125;
   --paint: #1f5f8b;
   --paint-text: #ffffff;
@@ -34,6 +40,7 @@
   --erase-text: #6b2318;
   --taken: #1f5f8b;
   --employer: #a383d6;
+  --employer-half: #a383d6;
   --employer-soft: #f1ecf9;
   --radius: 8px;
   font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -59,14 +66,20 @@
     --never: #7b8188;
     --track: #2a2c30;
     --plan-cell: #2e3034;
+    --plan-dim: #9da3a9;
     --plan-weekend: #26272a;
-    --plan-weekend-text: #6d7076;
+    --plan-weekend-text: #9a9da3;
     --plan-free-a: #43454b;
     --plan-free-b: #33353a;
     --plan-free-text: #b5b7bd;
+    --plan-past-wash: color-mix(in srgb, var(--page) 70%, transparent);
+    --plan-past-text: #b8bbbf;
+    --plan-warn: #e0a547;
     --holiday: #4f9fd8;
+    --holiday-half: #2b6690;
     --holiday-text: #0e1a24;
     --public: #e3a54a;
+    --public-half: #7f5214;
     --public-text: #1b1c1f;
     --paint: #2f6f99;
     --paint-text: #ffffff;
@@ -75,6 +88,7 @@
     --erase-text: #f3c4bb;
     --taken: #3d7fb0;
     --employer: #6f55a0;
+    --employer-half: #6f55a0;
     --employer-soft: #2b2537;
   }
 }
@@ -392,7 +406,7 @@ main[data-screen="week"] {
 }
 
 .day-mark[data-kind="halfBooked"] {
-  background: linear-gradient(90deg, var(--holiday) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--holiday-half) 50%, var(--plan-cell) 50%);
   color: var(--text);
 }
 
@@ -402,7 +416,7 @@ main[data-screen="week"] {
 }
 
 .day-mark[data-kind="halfPublicHoliday"] {
-  background: linear-gradient(90deg, var(--public) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--public-half) 50%, var(--plan-cell) 50%);
   color: var(--text);
 }
 
@@ -1256,7 +1270,7 @@ input {
 
 .load-line[data-status="notLoaded"],
 .load-line[data-status="noCanton"] {
-  color: var(--lunch);
+  color: var(--plan-warn);
 }
 
 .year-grid {
@@ -1386,7 +1400,6 @@ input {
 .plan-day .weekday {
   flex: none;
   width: 1.25rem;
-  opacity: 0.65;
 }
 
 .plan-day .date {
@@ -1461,6 +1474,27 @@ input {
   cursor: default;
 }
 
+/* Marks in the light and dark looks: every text reaches 4.5:1 against each colour of its cell (NFR-008). A half mark fills
+   its half with a half token, light enough in the light look and dark enough in the dark one for the cell's text, and
+   shows the «½» sign; past days are washed towards the page and take the past text colour instead of fading. */
+
+.plan-day[data-kind="workday"][data-counted="0"]:not([data-preview], [data-past]) .weekday {
+  color: var(--plan-dim);
+}
+
+.plan-day .half-sign {
+  flex: none;
+  font-weight: 600;
+}
+
+.year-grid[data-layout="rows"] .plan-day .half-sign {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  font-size: 0.55rem;
+  transform: translateY(-50%);
+}
+
 .plan-day[data-kind="weekend"] {
   background: var(--plan-weekend);
   color: var(--plan-weekend-text);
@@ -1477,7 +1511,7 @@ input {
 }
 
 .plan-day[data-kind="publicHoliday"][data-public="half"] {
-  background: linear-gradient(90deg, var(--public) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--public-half) 50%, var(--plan-cell) 50%);
   color: var(--text);
 }
 
@@ -1487,12 +1521,12 @@ input {
 }
 
 .plan-day[data-counted="1"] {
-  background: linear-gradient(90deg, var(--holiday) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--holiday-half) 50%, var(--plan-cell) 50%);
   color: var(--text);
 }
 
 .plan-day[data-public="half"][data-counted="1"] {
-  background: linear-gradient(90deg, var(--public) 50%, var(--holiday) 50%);
+  background: linear-gradient(90deg, var(--public-half) 50%, var(--holiday-half) 50%);
 }
 
 .plan-day[data-offered] {
@@ -1524,8 +1558,21 @@ input {
   background: var(--work);
 }
 
-.plan-day[data-past] {
-  opacity: 0.55;
+/* Above the Brückentag's text colour; under the cell's text, the wash sits on its own layer of the cell. */
+@media (forced-colors: none) {
+  .year-grid .plan-day[data-past]:not([data-preview]) {
+    isolation: isolate;
+    color: var(--plan-past-text);
+  }
+
+  .year-grid .plan-day[data-past]:not([data-preview])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--plan-past-wash);
+    pointer-events: none;
+  }
 }
 
 .plan-day[data-preview="book"] {
@@ -1575,7 +1622,7 @@ input {
 }
 
 .plan-legend .half-holiday::before {
-  background: linear-gradient(90deg, var(--holiday) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--holiday-half) 50%, var(--plan-cell) 50%);
 }
 
 .plan-legend .public-holiday::before {
@@ -1604,8 +1651,9 @@ input {
   background: var(--work);
 }
 
-/* Brückentage: their marks in year and week, «Brückentage eintragen», and both in a contrast theme. A half Brückentag
-   takes the left half of its cell, beside a half booking on the right; beside a half public holiday it takes the right. */
+/* Brückentage: their marks in year and week, and «Brückentage eintragen». A half Brückentag takes the left half of its
+   cell, beside a half booking on the right; beside a half public holiday it takes the right. Their look in a contrast
+   theme is with the planner's, after «Vorschläge». */
 
 .plan-head {
   display: flex;
@@ -1663,15 +1711,15 @@ input {
 }
 
 .plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]) {
-  background: linear-gradient(90deg, var(--employer) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--employer-half) 50%, var(--plan-cell) 50%);
 }
 
 .plan-day[data-kind="employerDay"][data-employer="half"][data-counted="1"]:not([data-preview]) {
-  background: linear-gradient(90deg, var(--employer) 50%, var(--holiday) 50%);
+  background: linear-gradient(90deg, var(--employer-half) 50%, var(--holiday-half) 50%);
 }
 
 .plan-day[data-public="half"][data-employer="half"]:not([data-preview]) {
-  background: linear-gradient(90deg, var(--public) 50%, var(--employer) 50%);
+  background: linear-gradient(90deg, var(--public-half) 50%, var(--employer-half) 50%);
 }
 
 .year-grid[data-layer="employerDays"] .plan-day[data-preview="book"] {
@@ -1691,54 +1739,8 @@ input {
 }
 
 .day-mark[data-kind="halfEmployerDay"] {
-  background: linear-gradient(90deg, var(--employer) 50%, var(--plan-cell) 50%);
+  background: linear-gradient(90deg, var(--employer-half) 50%, var(--plan-cell) 50%);
   color: var(--text);
-}
-
-@media (forced-colors: active) {
-  .plan-day[data-kind="employerDay"],
-  .plan-day[data-tip]::after,
-  .plan-legend .employer-day::before,
-  .plan-legend .tip::before,
-  .day-mark[data-kind="employerDay"],
-  .day-mark[data-kind="halfEmployerDay"] {
-    forced-color-adjust: none;
-  }
-
-  .plan-day[data-kind="employerDay"]:not([data-preview]),
-  .plan-legend .employer-day::before,
-  .day-mark[data-kind="employerDay"] {
-    background: Mark;
-    color: MarkText;
-  }
-
-  .plan-day[data-employer="half"]:not([data-preview]):not(:focus-visible),
-  .day-mark[data-kind="halfEmployerDay"] {
-    outline: 2px dashed Mark;
-    outline-offset: -2px;
-  }
-
-  .plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]),
-  .day-mark[data-kind="halfEmployerDay"] {
-    background: Canvas;
-    color: CanvasText;
-  }
-
-  .plan-day[data-kind="employerDay"][data-employer="half"][data-counted="1"]:not([data-preview]) {
-    background: linear-gradient(90deg, Canvas 50%, Highlight 50%);
-  }
-
-  .plan-day[data-tip]::after,
-  .plan-legend .tip::before {
-    background: LinkText;
-  }
-
-  .year-grid[data-layer="employerDays"] .plan-day[data-preview="book"] {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-    outline-color: HighlightText;
-  }
 }
 
 /* «Vorschläge»: a row of buttons above the grid. The dates the suggestion pointed at would book take the preview's colour
@@ -1814,15 +1816,243 @@ input {
   outline-offset: -3px;
 }
 
+/* The planner in a contrast theme (ADR-017, NFR-008): its cells and the legend's swatches paint only with system colours,
+   and every mark differs from every other and from a plain workday by its fill, an edge or a sign, not by colour alone.
+     plain workday   Canvas, CanvasText              weekend           Canvas, GrayText
+     free weekday    a GrayText hatch                past              crossed out in the cell's text colour
+     Ferien          Highlight                       ½ Ferien          Canvas, a Highlight band along the foot, «½»
+     Feiertag        CanvasText, its text Canvas     ½ Feiertag        Canvas, a CanvasText band, «½»
+     Brückentag      GrayText framed, text Canvas    ½ Brückentag      Canvas, a GrayText band, «½»
+     offered         a dotted edge                   Tipp              a LinkText dot
+     today           a ring in the cell's text colour   booked, counting nothing   a Highlight bar on the left
+     drag: Ferien    Highlight, a dashed edge        drag: Brückentag  GrayText, a dashed edge
+     drag: erase     Canvas, a dashed edge, struck   suggestion        LinkText, a dotted edge, underlined
+   Two halves on one day split the band in the order of the normal look's halves. Each rule starts with .year-grid, so it
+   outranks the normal look's rule for the same mark. */
+
 @media (forced-colors: active) {
-  .plan-day[data-preview="suggestion"] {
+  .plan-day,
+  .plan-legend li::before,
+  .day-mark[data-kind="employerDay"],
+  .day-mark[data-kind="halfEmployerDay"] {
     forced-color-adjust: none;
-    background: LinkText;
+  }
+
+  .year-grid .plan-day {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day:hover {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .year-grid .plan-day[data-kind="workday"][data-counted="0"]:not([data-preview], [data-past]) .weekday {
+    color: inherit;
+  }
+
+  .year-grid .plan-day[data-kind="weekend"] {
+    background: Canvas;
+    color: GrayText;
+  }
+
+  .year-grid .plan-day[data-kind="freeWeekday"] {
+    background: repeating-linear-gradient(135deg, GrayText 0 1px, Canvas 1px 5px);
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day[data-kind="publicHoliday"] {
+    background: CanvasText;
     color: Canvas;
   }
 
-  .plan-day[data-preview="suggestion"]:not(:focus-visible) {
-    outline-color: Canvas;
+  .year-grid .plan-day[data-counted="2"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"]:not([data-preview]) {
+    background: GrayText;
+    color: Canvas;
+    box-shadow: inset 0 0 0 2px GrayText, inset 0 0 0 3px Canvas;
+  }
+
+  .year-grid .plan-day[data-counted="1"] {
+    background: linear-gradient(Highlight, Highlight) bottom / 100% 4px no-repeat, Canvas;
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day[data-kind="publicHoliday"][data-public="half"] {
+    background: linear-gradient(CanvasText, CanvasText) bottom / 100% 4px no-repeat, Canvas;
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day[data-public="half"][data-counted="1"] {
+    background: linear-gradient(90deg, CanvasText 50%, Highlight 50%) bottom / 100% 4px no-repeat, Canvas;
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]) {
+    background: linear-gradient(GrayText, GrayText) bottom / 100% 4px no-repeat, Canvas;
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"][data-employer="half"][data-counted="1"]:not([data-preview]) {
+    background: linear-gradient(90deg, GrayText 50%, Highlight 50%) bottom / 100% 4px no-repeat, Canvas;
+  }
+
+  .year-grid .plan-day[data-public="half"][data-employer="half"]:not([data-preview]) {
+    background: linear-gradient(90deg, CanvasText 50%, GrayText 50%) bottom / 100% 4px no-repeat, Canvas;
+    color: CanvasText;
+  }
+
+  .year-grid .plan-day[data-offered] {
+    outline: 2px dotted currentColor;
+    outline-offset: -2px;
+  }
+
+  .year-grid .plan-day[data-stale] {
+    box-shadow: inset 3px 0 0 Highlight, inset 4px 0 0 Canvas;
+  }
+
+  .year-grid .plan-day[data-today] {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
+  .year-grid .plan-day[data-stale][data-today] {
+    box-shadow: inset 3px 0 0 Highlight, inset 4px 0 0 Canvas, inset 0 0 0 2px currentColor;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"][data-employer="half"]:not([data-preview]) {
+    box-shadow: none;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"][data-today]:not([data-preview]) {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"][data-stale]:not([data-preview]) {
+    box-shadow: inset 3px 0 0 Highlight, inset 4px 0 0 Canvas;
+  }
+
+  .year-grid .plan-day[data-kind="employerDay"][data-stale][data-today]:not([data-preview]) {
+    box-shadow: inset 3px 0 0 Highlight, inset 4px 0 0 Canvas, inset 0 0 0 2px currentColor;
+  }
+
+  .year-grid .plan-day[data-tip]::after {
+    background: LinkText;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+
+  .year-grid .plan-day[data-past]:not([data-preview]) {
+    isolation: isolate;
+  }
+
+  .year-grid .plan-day[data-past]:not([data-preview])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 0.5px),
+      currentColor calc(50% - 0.5px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+    pointer-events: none;
+  }
+
+  .year-grid .plan-day[data-preview="book"] {
+    background: Highlight;
+    color: HighlightText;
+    outline: 2px dashed HighlightText;
+    outline-offset: -3px;
+  }
+
+  .year-grid .plan-day[data-preview="erase"] {
+    background: Canvas;
+    color: CanvasText;
+    outline: 2px dashed CanvasText;
+    outline-offset: -3px;
+    text-decoration: line-through;
+  }
+
+  .year-grid[data-layer="employerDays"] .plan-day[data-preview="book"] {
+    background: GrayText;
+    color: Canvas;
+    outline: 2px dashed Canvas;
+    outline-offset: -3px;
+  }
+
+  .year-grid .plan-day[data-preview="suggestion"] {
+    background: LinkText;
+    color: Canvas;
+    text-decoration: underline;
+  }
+
+  .year-grid .plan-day[data-preview="suggestion"]:not(:focus-visible) {
+    outline: 2px dotted Canvas;
+    outline-offset: -3px;
+  }
+
+  .year-grid .plan-day:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .plan-legend li::before {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .plan-legend .holiday::before {
+    background: Highlight;
+  }
+
+  .plan-legend .half-holiday::before {
+    background: linear-gradient(Highlight, Highlight) bottom / 100% 3px no-repeat, Canvas;
+  }
+
+  .plan-legend .public-holiday::before {
+    background: CanvasText;
+  }
+
+  .plan-legend .employer-day::before {
+    background: GrayText;
+  }
+
+  .plan-legend .offered::before {
+    background: Canvas;
+    outline: 2px dotted CanvasText;
+    outline-offset: -2px;
+    border: 0;
+  }
+
+  .plan-legend .free-day::before {
+    background: repeating-linear-gradient(135deg, GrayText 0 1px, Canvas 1px 4px);
+  }
+
+  .plan-legend .weekend::before {
+    background: Canvas;
+    border-color: GrayText;
+  }
+
+  .plan-legend .tip::before {
+    background: LinkText;
+    border: 0;
+  }
+
+  .day-mark[data-kind="employerDay"] {
+    background: GrayText;
+    color: Canvas;
+  }
+
+  .day-mark[data-kind="halfEmployerDay"] {
+    background: Canvas;
+    color: CanvasText;
+    outline: 2px dashed GrayText;
+    outline-offset: -2px;
   }
 
   .suggestion[data-pointed] {

@@ -180,6 +180,8 @@ export interface Planner {
   readonly granted: (name: string) => string;
   /** One holiday day here joins days off. */
   readonly tip: string;
+  /** The sign a day with a half mark shows in every theme, beside its date; the title says what is half. */
+  readonly halfSign: string;
   readonly today: string;
   /** The ISO week number a Monday's cell shows, and its title names. */
   readonly weekNumber: (week: number) => string;

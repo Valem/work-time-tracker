@@ -139,6 +139,7 @@ export const german: Language = {
     offered: (name) => `${name}: nicht gewährt – gewähren unter «Mein Jahr»`,
     granted: (name) => `${name}: vom Arbeitgeber gewährt`,
     tip: 'Tipp: 1 Ferientag verbindet freie Tage',
+    halfSign: '½',
     today: 'heute',
     weekNumber: (week) => `KW ${week}`,
     onClick: {

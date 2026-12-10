@@ -84,6 +84,11 @@ export interface DayCellProps {
   readonly marked: CellMark | undefined;
 }
 
+/** Whether the day carries a half mark — a half public holiday, a half Brückentag or half a day counted — and so the «½» sign. */
+function halfMarked(day: PlanDay): boolean {
+  return day.publicHolidayShare === 'half' || day.employerDay === 'half' || day.counted === 1;
+}
+
 /**
  * One day of the year grid as a button carrying its date, kind and marks for the grid's gestures and the styles, with a
  * title that says everything about the day.
@@ -115,6 +120,11 @@ export function DayCell({ day, words, layer, focused, marked }: DayCellProps) {
     >
       <span class="weekday">{words.weekday(day.day)}</span>
       <span class="date">{words.formats.dayOfMonth(day.day)}</span>
+      {halfMarked(day) && (
+        <span class="half-sign" aria-hidden="true">
+          {words.language.planner.halfSign}
+        </span>
+      )}
       <span class="names">{namesOn(day).join(', ')}</span>
       {week !== null && <span class="week">{words.language.planner.weekNumber(week)}</span>}
     </button>
