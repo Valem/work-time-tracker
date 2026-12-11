@@ -1,12 +1,13 @@
 # Planner Suggestions — Intent Brief
 
-**Version:** v1.0.0 — approved 2026-12-09 · **Feature:** 005-planner-suggestions
+**Version:** v1.1.0 — approved 2026-12-11 · **Feature:** 005-planner-suggestions
 
 ```text
 Type:            feature in Work Time Tracker                                        [you]
 Goal:            The planner plans with me: it knows my employer's Brückentage and   [you]
                  last year's leftover days, shows where a few holiday days buy many
-                 days off, and hands the booked year to my calendar as a file.
+                 days off, hands the booked year to my calendar as a file, and lets
+                 me plan two years ahead.
 Actors & story:  Me / a colleague → clicks the year's Brückentage into the calendar  [you]
                  once → sees the suggestions in the year and books some → saves the
                  calendar file and imports it into Outlook.
@@ -43,8 +44,11 @@ Outcome:         1 I switch the year to «Brückentage eintragen», click the da
                    the year as an all-day entry; imported into Outlook as its own
                    calendar it shows the holiday year; the app says it is a copy
                  8 a year without Brückentage and carry-over counts as before        [repo]
+                 9 the year switch reaches from last year to two years ahead; every  [you]
+                   year in reach shows its public holidays, Tipp and Vorschläge like
+                   any other, and its «Übertrag» follows from the year before
 Constraints:     Windows 11; same app and data file; German, Swiss formats           [repo]
-Budget:          M — ≤ 4 phases, ≤ 2 review rounds per phase, ≤ 6 FRs, concept ≤ 400 [you]
+Budget:          L — ≤ 7 phases, ≤ 2 review rounds per phase, ≤ 10 FRs, concept ≤ 700 [you]
 Evidence:        does Outlook update or duplicate on a second import → Microsoft's   [agent]
                  documents: not promised, so the file goes in as its own calendar →
                  a live import in classic and new Outlook → agent
@@ -72,3 +76,6 @@ Evidence:        does Outlook update or duplicate on a second import → Microso
 | 15 | Entering Brückentage | In the year itself, in a mode switched on and off: a click sets a day whole → half → none | you |
 | 16 | In that mode | A drag takes several days, as for holidays; every change can be undone | agent-introduced |
 | 17 | Budget | M | you |
+| 18 | Reach of the planner (at the done gate, 2026-12-11) | From last year to two years ahead, instead of to next year | you |
+| 19 | Public holidays of the further year | Requested like the others; vision v1.6.0: last year, this year and the next two years | you |
+| 20 | Where the longer reach goes | Into 005 as a fifth phase; budget raised from M to L | you |
