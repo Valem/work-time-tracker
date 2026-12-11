@@ -28,7 +28,7 @@ internal sealed record CarryOverChoice(HalfDays? Typed);
 
 /// <param name="Canton">holidays and import-holidays: the canton asked for.</param>
 /// <param name="Year">The year asked for, or planned.</param>
-/// <param name="DryRun">holidays: print the request instead of sending it.</param>
+/// <param name="DryRun">holidays: print the request instead of sending it; plan: print the requests the app would send to show the year, and nothing else.</param>
 /// <param name="AnswerFile">import-holidays: the saved answer to replay.</param>
 /// <param name="Today">plan: the date taken as today (default: this machine's).</param>
 /// <param name="Settings">plan: «Mein Jahr» to save for the year before any gesture; its carry-over as stored unless <paramref name="CarryOver"/> names one.</param>
@@ -107,6 +107,8 @@ internal sealed record PlanningOptions(
         CliCommand.Calendar when parser.OutFile is null => "needs --out <file>: the calendar file to write.",
         CliCommand.Plan when parser.Pensum is null && (parser.FreeDays.Count > 0 || parser.YearlyDays is not null || parser.Canton is not null) =>
             "saves Mein Jahr only with --pensum: --free, --yearly-days and --canton go with it.",
+        CliCommand.Plan when parser.DryRun && (parser.Pensum is not null || parser.CarryOver is not null || parser.Steps.Count > 0 || parser.Days is not null || parser.Suggestions) =>
+            "--dry-run only prints the requests showing the year would send: it goes without Mein Jahr, gestures, --days and --suggestions.",
         _ => string.Empty,
     };
 
@@ -157,7 +159,7 @@ internal sealed record PlanningOptions(
                     "--db" => Value(option, path => DatabasePath = path),
                     "--year" => Value(option, text => Year = int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var year) && year is >= 1 and <= 9998 ? year : throw Invalid("a year such as 2027")),
                     "--canton" => Value(option, text => Canton = Cantons.Parse(text) ?? throw Invalid("a canton code such as ZH")),
-                    "--dry-run" when command == CliCommand.Holidays => Flag(() => DryRun = true),
+                    "--dry-run" when command == CliCommand.Holidays || Plans => Flag(() => DryRun = true),
                     "--today" when Plans || Calendars => Value(option, text => Today = Date(text)),
                     "--out" when Calendars => Value(option, path => OutFile = path),
                     "--pensum" when Plans => Value(option, text => Pensum = int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var pensum) ? pensum : throw Invalid("a whole number of percent")),

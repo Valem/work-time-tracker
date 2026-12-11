@@ -259,7 +259,7 @@ export const german: Language = {
       proxySignIn: 'der Proxy verlangt eine Anmeldung',
       invalid: 'die Antwort der Quelle war ungültig',
     },
-    outOfRange: 'Feiertage nicht geladen: sie werden nur für letztes, dieses und nächstes Jahr geladen.',
+    outOfRange: 'Feiertage nicht geladen: sie werden nur vom letzten bis zum übernächsten Jahr geladen.',
   },
   day: {
     back: '‹ Woche',

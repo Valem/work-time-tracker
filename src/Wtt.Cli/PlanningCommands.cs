@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using Wtt.Application.Planning;
@@ -13,13 +14,16 @@ namespace Wtt.Cli;
 
 /// <summary>
 /// holidays, import-holidays, plan and calendar. Only holidays sends a request, and only when run by hand; import-holidays
-/// replays a saved answer through the same checks, plan applies gestures through the planner as the app does, and calendar
-/// writes the year's calendar file as the app's «Kalenderdatei» builds it.
+/// replays a saved answer through the same checks, plan applies gestures through the planner as the app does — or, with
+/// --dry-run, prints the requests the app would send to show the year — and calendar writes the year's calendar file as
+/// the app's «Kalenderdatei» builds it.
 /// </summary>
 internal static class PlanningCommands
 {
     /// <summary>How often plan --suggestions times the suggestions rule, after one run discarded as warm-up.</summary>
     private const int TimedRuns = 100;
+
+    private static readonly TimeSpan SettledPoll = TimeSpan.FromMilliseconds(10);
 
     public static Task<int> RunAsync(CliOptions options, string? databasePath, TextWriter output, CliEnvironment environment)
     {
@@ -29,6 +33,7 @@ internal static class PlanningCommands
             CliCommand.Holidays => HolidaysAsync(planning, databasePath, output, environment),
             CliCommand.ImportHolidays => LoadIntoAsync(new PublicHolidayFile(planning.AnswerFile!, environment.Clock), planning, databasePath!, output, environment),
             CliCommand.Calendar => CalendarAsync(planning, databasePath!, output, environment),
+            _ when planning.DryRun => DryRunAsync(planning, databasePath!, output, environment),
             _ => PlanAsync(planning, databasePath!, output, environment),
         };
     }
@@ -117,6 +122,48 @@ internal static class PlanningCommands
     }
 
     /// <summary>
+    /// Each public-holiday request the app would send to show the year, as holidays --dry-run prints it: the app's own
+    /// needs and loads over the data file, with a source that only notes the request. The loads run stopped, so each
+    /// request ends as one cut short by closing the app — nothing sent, stored or logged.
+    /// </summary>
+    private static async Task<int> DryRunAsync(PlanningOptions planning, string databasePath, TextWriter output, CliEnvironment environment)
+    {
+        var database = SqliteDatabase.Open(databasePath, environment.Clock, environment.DataFileBusyTimeout);
+        var clock = ClockOf(planning, environment);
+        var holidays = new SqlitePublicHolidayStore(database);
+        var source = new NotedRequests();
+        var errors = ErrorLogBeside(databasePath, environment);
+        var loads = new PublicHolidayLoads(new PublicHolidayLoader(source, holidays, errors), holidays, errors, clock, new CancellationToken(canceled: true));
+        var needs = new PublicHolidayNeeds(new SqlitePlanStore(database, environment.Clock), loads, new SqliteFactJournal(database), clock);
+        try
+        {
+            foreach (var (canton, year) in await needs.NeedYearAsync(planning.Year))
+            {
+                while ((await loads.StateOfAsync(canton, year)).Status == LoadStatus.Loading)
+                {
+                    await Task.Delay(SettledPoll);
+                }
+            }
+        }
+        catch (PlanRefusedException refusal)
+        {
+            await output.WriteLineAsync($"Refused ({PlanPrinter.Code(refusal.Refusal)}): {refusal.Message} No request would be sent.");
+            return 1;
+        }
+
+        var requests = source.Requested.OrderBy(request => request.Year).ThenBy(request => request.Canton).ToList();
+        await output.WriteLineAsync(
+            $"Showing {planning.Year} on {clock.GetLocalNow().LocalDate():yyyy-MM-dd}, the app would send {requests.Count} public-holiday request(s); none was sent.");
+        foreach (var (canton, year) in requests)
+        {
+            await output.WriteLineAsync();
+            await output.WriteLineAsync(OpenHolidaysSource.Describe(canton, year));
+        }
+
+        return 0;
+    }
+
+    /// <summary>
     /// Writes the year's calendar file as UTF-8 without a byte-order mark, exactly as the planner built it; a year without a
     /// booking that counts writes nothing.
     /// </summary>
@@ -163,7 +210,7 @@ internal static class PlanningCommands
     private static (HolidayPlanner Planner, TimeProvider Clock) PlannerOn(string databasePath, PlanningOptions planning, CliEnvironment environment)
     {
         var database = SqliteDatabase.Open(databasePath, environment.Clock, environment.DataFileBusyTimeout);
-        var clock = planning.Today is { } today ? new TodayClock(today, environment.Clock.LocalTimeZone) : environment.Clock;
+        var clock = ClockOf(planning, environment);
         var holidays = new SqlitePublicHolidayStore(database);
         var errors = ErrorLogBeside(databasePath, environment);
         var loads = new PublicHolidayLoads(new PublicHolidayLoader(new NoRequests(), holidays, errors), holidays, errors, clock, CancellationToken.None);
@@ -258,6 +305,9 @@ internal static class PlanningCommands
             .DefaultIfEmpty(DayPart.Whole)
             .Min();
 
+    private static TimeProvider ClockOf(PlanningOptions planning, CliEnvironment environment) =>
+        planning.Today is { } today ? new TodayClock(today, environment.Clock.LocalTimeZone) : environment.Clock;
+
     private static ErrorLog ErrorLogBeside(string databasePath, CliEnvironment environment) =>
         new(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, ErrorLog.FileName), "wtt-cli", environment.Clock);
 
@@ -280,5 +330,22 @@ internal static class PlanningCommands
 
         public Task<PublicHolidayYear> ReadAsync(Canton canton, int year, CancellationToken cancel) =>
             throw new InvalidOperationException("plan never requests public holidays; load them with holidays or import-holidays.");
+    }
+
+    /// <summary>plan --dry-run: notes each request and sends none; the loads asking run stopped, so none is waited for.</summary>
+    private sealed class NotedRequests : IPublicHolidaySource
+    {
+        private readonly ConcurrentQueue<(Canton Canton, int Year)> requested = new();
+
+        public HolidaySource Source => OpenHolidays.Source;
+
+        public IEnumerable<(Canton Canton, int Year)> Requested => requested;
+
+        public Task<PublicHolidayYear> ReadAsync(Canton canton, int year, CancellationToken cancel)
+        {
+            requested.Enqueue((canton, year));
+            cancel.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("plan --dry-run sends no request: its loads run stopped.");
+        }
     }
 }

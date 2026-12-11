@@ -17,7 +17,7 @@ internal static class CliApp
                wtt-cli import-xml <events.xml> --db <file> --user <sid>
                wtt-cli holidays --canton <code> --year <year> [--dry-run] [--db <file>]
                wtt-cli import-holidays <answer.json> --canton <code> --year <year> --db <file>
-               wtt-cli plan --db <file> --year <year> [--today <date>]
+               wtt-cli plan --db <file> --year <year> [--today <date>] [--dry-run]
                             [--pensum <percent> [--free <days>] [--yearly-days <days>] [--canton <code>]]
                             [--carry-over <days>|none]
                             [--drag <from>..<to>] [--click <date>] [--tick <date>[:half|whole]] [--untick ...]
@@ -43,7 +43,9 @@ internal static class CliApp
           plan             Saves Mein Jahr for the year (with --pensum or --carry-over), applies the gestures
                            in the order given as the app does, then prints Mein Jahr, the counts with the
                            carry-over where it is not 0 or is typed, and the year's booked, public-holiday,
-                           Brückentag and Tipp days. Never sends a request.
+                           Brückentag and Tipp days. Never sends a request: with --dry-run it prints, instead,
+                           each public-holiday request the app would send to show the year, and sends, stores
+                           and logs nothing.
           calendar         Writes the year's booked holidays as the app's «Kalenderdatei» does: one
                            iCalendar file (UTF-8, CRLF) with an all-day entry per run of whole days and one
                            per half day. Writes nothing for a year without a booking that counts.
@@ -56,7 +58,8 @@ internal static class CliApp
           --user <sid>           import-xml: the account whose sessions count, such as a fixture's synthetic SID.
           --canton <code>        The canton, such as ZH; plan: the canton Mein Jahr saves.
           --year <year>          The year asked for or planned.
-          --dry-run              holidays: print the request exactly as it would be sent, and send nothing.
+          --dry-run              holidays: print the request exactly as it would be sent, and send nothing;
+                                 plan: print each request the app would send to show the year, and nothing else.
           --today <date>         plan, calendar: the date taken as today, such as 2027-06-15 (default: today).
           --pensum <percent>     plan: save Mein Jahr for the year with this Pensum, 1 to 100.
           --free <days>          plan: the free weekdays, such as Fri or Mon,Wed (default: none).

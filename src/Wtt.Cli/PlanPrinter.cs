@@ -34,7 +34,7 @@ internal static class PlanPrinter
     /// </summary>
     public static void PrintPlan(YearPlan plan, SettingsView settings, IReadOnlyList<DayStatus>? days, TextWriter output)
     {
-        output.WriteLine($"Plan {plan.Year}, today {Day(plan.Today)}");
+        output.WriteLine($"Plan {plan.Year}, today {Day(plan.Today)}, {Neighbour("year before", plan.Previous)}, {Neighbour("year after", plan.Next)}");
         output.WriteLine(Settings(settings));
         output.WriteLine($"Public holidays: {Load(settings, plan.Load)}");
         foreach (var offered in settings.Offered)
@@ -115,6 +115,9 @@ internal static class PlanPrinter
         return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
+    /// <summary>The year the switch steps to, as the year answer carries it: none past the reach.</summary>
+    private static string Neighbour(string name, int? year) => year is { } shown ? $"{name} {shown}" : $"no {name}";
+
     private static string Settings(SettingsView settings)
     {
         var shares = settings.MondayToFriday
@@ -144,7 +147,7 @@ internal static class PlanPrinter
             LoadStatus.Loaded => string.Create(
                 CultureInfo.InvariantCulture,
                 $"{what}loaded {load.LoadedAt!.Value.ToUniversalTime():yyyy-MM-dd HH:mm} UTC from {settings.Source.Name}, {settings.Source.Licence}{(load.Reason is { } reason ? $"; the last request failed ({Code(reason)})" : string.Empty)}"),
-            LoadStatus.OutOfRange => $"{what}not loaded, outside last, this and next year; counts may change",
+            LoadStatus.OutOfRange => $"{what}not loaded, outside last year to the year after next; counts may change",
             _ => $"{what}not loaded{(load.Reason is { } reason ? $" ({Code(reason)})" : string.Empty)}; counts may change",
         };
     }
