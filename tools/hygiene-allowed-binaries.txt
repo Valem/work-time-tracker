@@ -1,8 +1,11 @@
 # Binary files tools/check-hygiene.ps1 may not read as text, one repository path per line (as git ls-files prints it).
 # A file belongs here only after its content has been checked by hand for usage and personal data.
 assets/icon/wtt.ico
-docs/images/day.png
-docs/images/lunch-settings.png
-docs/images/my-year.png
-docs/images/week.png
-docs/images/year-planner.png
+docs/images/brueckentage-dark.png
+docs/images/brueckentage-light.png
+docs/images/day-dark.png
+docs/images/day-light.png
+docs/images/planner-dark.png
+docs/images/planner-light.png
+docs/images/week-dark.png
+docs/images/week-light.png
