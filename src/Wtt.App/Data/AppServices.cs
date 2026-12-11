@@ -36,7 +36,7 @@ internal sealed class AppServices
         var holidays = new SqlitePublicHolidayStore(database);
         var loads = new PublicHolidayLoads(new PublicHolidayLoader(new OpenHolidaysSource(clock), holidays, errors), holidays, errors, clock, stopping);
         Planner = new HolidayPlanner(plans, holidays, loads, Journal, new PlanRules(), clock);
-        Needs = new PublicHolidayNeeds(plans, loads);
+        Needs = new PublicHolidayNeeds(plans, loads, Journal, clock);
         Plans = plans;
     }
 

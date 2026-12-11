@@ -16,7 +16,7 @@ public enum LoadStatus
     /// <summary>Not stored; with the reason where a load failed in this run.</summary>
     NotLoaded,
 
-    /// <summary>Not stored, and outside last, this and next year, so never requested.</summary>
+    /// <summary>Not stored, and outside last year to the year after next, so never requested.</summary>
     OutOfRange,
 }
 

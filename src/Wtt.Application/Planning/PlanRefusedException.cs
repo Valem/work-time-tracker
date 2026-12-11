@@ -2,7 +2,7 @@ namespace Wtt.Application.Planning;
 
 public enum PlanRefusal
 {
-    /// <summary>The year lies outside the switch, or a reload outside last, this and next year.</summary>
+    /// <summary>The year lies outside the switch, or a reload outside last year to the year after next.</summary>
     YearOutOfRange,
 
     /// <summary>A date the gesture names is not in the year it names.</summary>

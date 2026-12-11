@@ -33,7 +33,7 @@ public enum RefusalCode
     DataFileUnreadable,
     Failed,
 
-    /// <summary>A year outside the planner's switch, or a reload outside last, this and next year.</summary>
+    /// <summary>A year outside the planner's switch, or a reload outside last year to the year after next.</summary>
     YearOutOfRange,
 
     /// <summary>A date a planner gesture names is not in the year it names.</summary>

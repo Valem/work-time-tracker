@@ -193,7 +193,7 @@ public sealed class HolidayPlanner(
             ?? throw new PlanRefusedException(PlanRefusal.NoCanton, "No canton is chosen: there are no public holidays to load.");
         var state = await loads.ReloadAsync(canton, year);
         return state.Status == LoadStatus.OutOfRange
-            ? throw new PlanRefusedException(PlanRefusal.YearOutOfRange, $"Public holidays are loaded for last, this and next year only, not for {year}.")
+            ? throw new PlanRefusedException(PlanRefusal.YearOutOfRange, $"Public holidays are loaded from last year to the year after next only, not for {year}.")
             : state;
     }
 
@@ -376,12 +376,8 @@ public sealed class HolidayPlanner(
     /// <summary>Today and the years the switch reaches; refuses a year outside them.</summary>
     private async Task<PlannerView> ViewOfAsync(int year)
     {
-        var today = clock.GetLocalNow().LocalDate();
-        var oldest = await journal.EarliestAsync();
-        var range = YearSwitch.For(today, oldest?.LocalDate());
-        return range.Reaches(year)
-            ? new PlannerView(year, today, range)
-            : throw new PlanRefusedException(PlanRefusal.YearOutOfRange, $"The planner shows {range.First} to {range.Last}, not {year}.");
+        var (today, range) = await new PlannerReach(journal, clock).ReachingAsync(year);
+        return new PlannerView(year, today, range);
     }
 
     /// <summary>The facts of the dates and of their neighbours, which the Tipp looks at.</summary>

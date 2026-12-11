@@ -7,8 +7,9 @@ namespace Wtt.App.Bridge;
 
 /// <summary>
 /// Answers the year planner's messages from the holiday planner; the host keeps nothing between them. Showing a year needs
-/// the public holidays of that year and of the year before, whose left the carry-over proposes; saving a canton for a year
-/// needs that year's. Each need is passed on before the answer, so a load it starts already shows in it.
+/// the public holidays of that year and of the year before, whose left the carry-over proposes — a year outside the switch
+/// is refused before; saving a canton for a year needs that year's. Each need is passed on before the answer, so a load it
+/// starts already shows in it.
 /// </summary>
 internal sealed class PlannerHandlers(Task<AppServices> services, TimeProvider clock)
 {
@@ -16,7 +17,7 @@ internal sealed class PlannerHandlers(Task<AppServices> services, TimeProvider c
     {
         var year = Year(request.Year ?? clock.GetLocalNow().LocalDate().Year);
         var app = await services;
-        await app.Needs.NeedAsync(PlanSettings.StartOf(year - 1), new DateOnly(year, 12, 31));
+        await app.Needs.NeedYearAsync(year);
         return PlanViews.Year(await app.Planner.GetYearAsync(year), clock.LocalTimeZone);
     }
 
