@@ -346,7 +346,7 @@ page also replaces it with a host message, and the window stays so until the app
 ```mermaid
 stateDiagram-v2
   [*] --> NoCanton: no canton in force
-  [*] --> OutOfRange: not stored, outside last to next year
+  [*] --> OutOfRange: not stored, outside last year to the year after next
   [*] --> NotLoaded: canton chosen, year requestable
   NotLoaded --> Loading: need, unless failed in this run less than 1 h ago, or reload click
   Loading --> Loaded: valid answer stored whole, or failure with a year already stored
@@ -436,7 +436,7 @@ both set by the installer and removed by the uninstaller. Named kernel objects i
 
 | Party | Who connects | When |
 |-------|-------------|------|
-| openholidaysapi.org | the App host only (and `wtt-cli holidays`, run by hand) | once per canton and year for last, this and next year when not stored; once per reload click; after a failure, at the next start or a need 1 h later |
+| openholidaysapi.org | the App host only (and `wtt-cli holidays`, run by hand) | once per canton and year from last year to the year after next (the planner's reach, ADR-018) when not stored; once per reload click; after a failure, at the next start or a need 1 h later |
 | Microsoft | the WebView2 runtime | its own update, time and configuration checks (NFR-001) |
 | GitHub Releases, winget | the person downloading `wtt-setup.exe`; winget for the package `Valem.WorkTimeTracker`, submitted from each release's manifest | install and upgrade; the app holds no update code |
 
@@ -517,7 +517,8 @@ the installed app after saying whether the data file will be converted for good.
 | ADR-015 | calendar file, host dialog | [005 concept §2](features/005-planner-suggestions/concept.md) |
 | ADR-016 | aligned grid, week numbers | [005 concept §2](features/005-planner-suggestions/concept.md) |
 | ADR-017 | planner in contrast themes | [005 concept §2](features/005-planner-suggestions/concept.md) |
+| ADR-018 | reach and allowance, one span | [005 concept §2](features/005-planner-suggestions/concept.md) |
 
-Requirements in force: FR-001…FR-020, NFR-001…NFR-009 — FR-001…006, NFR-002…004 in 001; FR-007…010, NFR-001 as
-amended, NFR-006, NFR-007 in 002, with FR-007, FR-008 and FR-010 extended in 005; FR-011…015 in 003; FR-016…020,
+Requirements in force: FR-001…FR-021, NFR-001…NFR-009 — FR-001…006, NFR-002…004 in 001; FR-007…010, NFR-001 as
+amended, NFR-006, NFR-007 in 002, with FR-007, FR-008 and FR-010 extended in 005; FR-011…015 in 003; FR-016…021,
 NFR-008, NFR-009 in 005; NFR-005 in all four.
