@@ -114,9 +114,11 @@ a row of weekday names. Every Monday shows its calendar week («KW»), in both l
   such as «Ferien 2027.ics». Imported into Outlook it opens as a calendar of its own, «Ferien 2027», with each
   holiday as an all-day entry («Ferien», or «Ferien ½ Tag»), shown as out of office and without a reminder. The
   file is a copy: when your holidays change, delete that calendar in Outlook and import a new file.
-- Past days are dimmed and today is outlined; a half day shows «½». The arrows next to the year switch to earlier
-  years and to next year. Every mark stays apart in Windows' contrast themes too.
-- The public holidays are loaded for last, this and next year. The line below the counts says when they were
+- Past days are dimmed and today is outlined; a half day shows «½». The arrows next to the year switch back to
+  last year — or to the year of your oldest recorded use, if earlier — and ahead to the year after next. Every mark
+  stays apart in Windows' contrast themes too.
+- The public holidays are loaded from last year to the year after next, as the year switch reaches; an earlier year
+  shows them only where they were loaded while it was in reach. The line below the counts says when they were
   loaded («Feiertage geladen am …»), or that they are not loaded yet and why; the planner still works, and the
   counts follow once they arrive. If the source has corrected its data, «Feiertage neu laden» in «Mein Jahr»
   loads them again.
