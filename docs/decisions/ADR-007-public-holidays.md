@@ -2,7 +2,8 @@
 
 **Status:** proposed · **Decided by:** owner (OpenHolidays as the source; the request names country, canton and
 year; the App host sends it, the developer CLI only when run by hand; no credentials to any proxy; no revocation
-fetch) · agent (when, port, limits) · **Introduced by:** 002-holiday-planner
+fetch; the allowance: last year to two years ahead) · agent (when, port, limits) · **Introduced by:** 002-holiday-planner ·
+**Amended by:** 005-planner-suggestions
 
 ## Context
 
@@ -32,9 +33,10 @@ page cannot make it: its Content-Security-Policy is `'self'` (ADR-006). Facts fr
   the developer CLI. The App host makes the request (owner); the developer CLI's `holidays` command, run by hand,
   sends the same request; the Recorder never connects. The architecture test fails when the Recorder references
   `Wtt.PublicHolidays` or any project but it uses `System.Net`, with negative probes.
-- **When:** only while the App runs, once a canton is chosen, for last, this or next year, and only for a canton-year
-  not yet stored — at App start for the current year, when the planner or the week shows such a year, after a canton is
-  saved — and once per click on «Feiertage neu laden», none while that canton-year is loading. After a failure: again
+- **When:** only while the App runs, once a canton is chosen, for last year, this year or the next two years — the span
+  the planner's year switch reaches ahead, named once (005 concept, ADR-018) — and only for a canton-year not yet stored —
+  at App start for the current year, when the planner (the shown year and the year before) or the week shows such a year,
+  after a canton is saved — and once per click on «Feiertage neu laden», none while that canton-year is loading. After a failure: again
   at the next App start, or at the next need at least 1 h later.
 - **Transport:** HTTPS with the .NET runtime's default certificate check — chain, name and expiry by Windows, no
   revocation fetch (owner); no redirect; no decompression; at most 256 KiB in at most 15 s. The system proxy is used without the person's credentials — a proxy
@@ -63,7 +65,8 @@ page cannot make it: its Content-Security-Policy is `'self'` (ADR-006). Facts fr
 
 ## Consequences
 
-- NFR-001 gains one named exception (002 concept §1); ADR-002 and ADR-006 say the app's only network code is this.
+- NFR-001 gains one named exception (002 concept §1), its allowance restated in the 005 concept §1; ADR-002 and ADR-006 say
+  the app's only network code is this.
 - Wrong or missing data shows until the source fixes it and the person reloads; a format change needs an adapter fix
   and a release. The DNS lookup of `openholidaysapi.org` is visible to the network and carries nothing.
 - ODbL asks for attribution of what is shown; the data stays on the laptop, so no database is conveyed.

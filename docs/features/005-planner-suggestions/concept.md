@@ -1,21 +1,22 @@
 # Planner Suggestions — Technical Concept
 
-**Version:** v1.1.0 · **Feature:** 005-planner-suggestions · **Brief:** [brief.md](brief.md) v1.0.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.5.0 · **Builds on:** [002 concept](../002-holiday-planner/concept.md) v1.1.7, [003 concept](../003-today-and-week/concept.md) v1.2.1
+**Version:** v1.2.0 · **Feature:** 005-planner-suggestions · **Brief:** [brief.md](brief.md) v1.1.0 (approved) · **Vision:** [vision.md](../../vision.md) v1.6.0 · **Builds on:** [002 concept](../002-holiday-planner/concept.md) v1.1.7, [003 concept](../003-today-and-week/concept.md) v1.2.1
 
 ## 1. Executive Context
 
 * **Goal:** The planner learns a third kind of day off — the employer's Brückentage, typed into the year — counts last year's remaining days as «Übertrag», proposes the stretches where few holiday
-  days buy many days off, lines the months up under their weekdays with week numbers, and saves the booked year as a calendar file the person imports into Outlook. Every day, count, suggestion
+  days buy many days off, lines the months up under their weekdays with week numbers, saves the booked year as a calendar file the person imports into Outlook, and reaches two years ahead. Every day, count, suggestion
   and calendar entry is derived by the domain from the person's inputs; the screens compute nothing and nothing leaves the laptop but the file the person saves.
 * **Built for the next changes:** "a day off and why" is one derived model (`DayOff` inside `DayStatus`), read by the year grid, the week marks, the Tipp, the suggestions and the calendar file alike,
   so a month or year overview (`docs/ideas/month-and-year.md`), «So wird gezählt» (`explains-itself.md`) or today's status in a tray glance (`tray-glance.md`) reads the same statuses and adds no rule;
   a further export (the vision's CSV idea) follows ADR-015's path: the host builds the content, the person picks the place.
-* **Not riding along:** the repair «keep a copy of the data file at upgrade» stays in `docs/ideas/repairs.md` (owner, 2026-12-10); the planner's contrast and dim-text repair rides along (NFR-008).
+* **Not riding along:** the repair «keep a copy of the data file at upgrade» stays in `docs/ideas/repairs.md` (owner, 2026-12-10), and so do the planner in Windows' real contrast themes and the README's
+  0.7.0 screenshots (owner, 2026-12-11; K25, K26); the planner's contrast and dim-text repair rides along (NFR-008).
 
 ### Use Case Inventory
 | UC | Actor | Goal | Outcomes |
 |----|-------|------|----------|
-| UC-006 | Person | (002, extended) Plan the year: counts with «Übertrag», the Tipp, aligned rows and week numbers | 2, 4, 5, 6, 8 |
+| UC-006 | Person | (002, extended) Plan the year: counts with «Übertrag», the Tipp, aligned rows and week numbers, from last year to two years ahead | 2, 4, 5, 6, 8, 9 |
 | UC-007 | Person | (002, extended) «Mein Jahr» also proposes the carry-over and takes a typed number | 4 |
 | UC-009 | Person | (002, extended) Read the week with Brückentag marks | 1 |
 | UC-012 | Person | Enter the employer's Brückentage: switch the year to «Brückentage eintragen», click or drag the days, undo, «Fertig» | 1 |
@@ -30,11 +31,12 @@
 | FR-018 | «Vorschläge» lists, from today on and up to 31.12., separate stretches where few holiday days give many days off in a row, each with its days off and its cost, best first; pointing at one or focusing it marks its dates in the year; a click or Enter books it, undoable; none costs nothing, none more than the days left (outcome 3) | A domain rule over the day statuses (BR-024), answered with every year and edit (ADR-014); booking one is BR-018's book mode |
 | FR-019 | In «Monate als Zeilen» every month starts under its weekday, so weekends line up below a weekday header row; the calendar-week number shows in each Monday cell in both layouts; every day still shows without scrolling at 1536 × 864 (outcome 5) | Each planner day carries its ISO week; CSS places day 1 by its weekday (ADR-016) |
 | FR-020 | «Kalenderdatei» saves, through Windows' save dialog, one file «Ferien 2027.ics» holding every booked run of the year as an all-day entry «Ferien», a half day as «Ferien ½ Tag», out of office, no reminder; imported into Outlook it opens as its own calendar «Ferien 2027»; after saving the app says the file is a copy and that to renew it the person deletes that calendar in Outlook and imports again (outcome 7) | Domain entries (BR-025), iCalendar text in Application, dialog and write in the App host; the bridge carries the year only (ADR-015) |
-| FR-007 | (002, cited) The year planner — extended by FR-016…FR-019 | — |
+| FR-021 | The year switch reaches from last year — or the oldest kept fact's year, if earlier — to two years ahead (this year + 2: 2025…2028 on 11.12.2026); the year after is not offered. Every year in reach shows its public holidays, Tipp and «Vorschläge» like any other, takes bookings and Brückentage, and its «Übertrag» follows from the year before (outcome 9) | `YearSwitch` ends at this year + 2, and the public-holiday allowance reads the same span (ADR-018, ADR-007, NFR-001); showing a year still needs it and the year before (ADR-013); no rule changes — BR-017, BR-020, BR-023 and BR-024 hold for any year; the UI takes the year before and after from the host |
+| FR-007 | (002, cited) The year planner — extended by FR-016…FR-019; its reach by FR-021 | — |
 | FR-008 | (002, cited) «Mein Jahr» — extended by FR-017 | — |
 | FR-010 | (002, cited) The week's day marks — extended by FR-016 | — |
-| NFR-001 | (002 §1, wording unchanged) Showing a year also requests the year before's public holidays when they are not stored — inside the allowance for last, this and next year, which makes more requests than 002 made. Saving the calendar file opens no connection | — |
-| NFR-005 | **(extended)** The de-CH locale also supplies the entry mode's texts, «Brückentag», «½ Brückentag», «Tipp», «Übertrag», «vorläufig», «Vorschläge» with days off and cost, «Kalenderdatei» and its messages, the weekday header and the week-number label; the host's resources the file name, calendar name and entry titles | — |
+| NFR-001 | **(restated for the allowance, owner 2026-12-11)** 002 §1's exception holds as written there — the App host's request naming only country, canton and year, only while the App runs and after a canton is chosen; once per click on «Feiertage neu laden», none while that canton-year loads; after a failure once more at the next App start or a need at least 1 h later; the CLI's `holidays` only by hand; the Recorder never — but for its allowance: once per canton and year for **last year, this year and the next two years** when not stored (vision v1.6.0, ADR-007). Showing a year also requests the year before's when not stored, inside that allowance (K18). Saving the calendar file opens no connection | — |
+| NFR-005 | **(extended)** The de-CH locale also supplies the entry mode's texts, «Brückentag», «½ Brückentag», «Tipp», «Übertrag», «vorläufig», «Vorschläge» with days off and cost, «Kalenderdatei» and its messages, the weekday header and the week-number label, and the load line naming the allowance (last year to the year after next); the host's resources the file name, calendar name and entry titles | — |
 | NFR-008 | Planner readable (repair, outcome 6): every planner text — dim weekday letters and past days included — has a contrast of at least 4.5:1 against its cell in the light and dark looks; in each Windows 11 contrast theme every planner mark (booked whole and half, public holiday whole and half, offered, Brückentag whole and half, Tipp, today, past, preview, suggestion) differs from every other and from an unmarked workday | — |
 | NFR-009 | The suggestions of a year take at most 50 ms on the target laptop: a Release build, a stopwatch around the suggestions rule only, one warm-up run discarded, then 100 runs on a worst-case plan — Brückentage, bookings, two free weekdays (brief Evidence); NFR-007's 100 ms preview holds, previews computing no suggestions | — |
 
@@ -59,6 +61,7 @@ BR-001…BR-020 stay as 001 and 002 wrote them ([002 concept §1](../002-holiday
 | Phase-2 | FR-008, FR-010, FR-016, FR-017, FR-020 | UC-006, UC-007, UC-009, UC-012, UC-014 | BR-015, BR-017, BR-020…BR-023 |
 | Phase-3 | FR-018, FR-020 | UC-013, UC-014 | BR-024, BR-025 |
 | Phase-4 | FR-007, FR-019 | UC-006 | — |
+| Phase-5 | FR-007, FR-021 | UC-006 | BR-017, BR-020, BR-021, BR-023, BR-024 (unchanged, read for a further year) |
 
 ## 2. Architecture Decision Records (ADRs)
 
@@ -68,7 +71,7 @@ Project-wide ones live in `docs/decisions/`. **Owner** = hard to undo, cost or s
 **ADR-004** [Data store](../../decisions/ADR-004-data-store.md) — schema 3 adds the employer days and the typed carry-over numbers; the Recorder migrates; forward-only. Amended. **Owner** (forward-only; accepted 2026-12-10).\
 **ADR-005** [CI](../../decisions/ADR-005-ci.md) — unchanged verify: 25 rule tests (BR-001…BR-025, one each) and the architecture test, unchanged.\
 **ADR-006** [Web UI](../../decisions/ADR-006-web-ui.md) — unchanged lockdown: downloads, new windows and external schemes stay cancelled; the calendar file goes through the host's dialog (ADR-015).\
-**ADR-007** [Public holidays](../../decisions/ADR-007-public-holidays.md) — unchanged; a shown year also needs the year before, inside the last–next allowance.\
+**ADR-007** [Public holidays](../../decisions/ADR-007-public-holidays.md) — amended: the allowance runs from last year to this year + 2 (vision v1.6.0), the span ADR-018 names; a shown year also needs the year before, inside it. **Owner** (privacy: more requests, each still naming only country, canton and year; approved in vision v1.6.0 and brief v1.1.0, decision 19).\
 **ADR-008** [Plan data](../../decisions/ADR-008-plan-data.md) — the person's inputs gain Brückentage per date and typed carry-over numbers per year; suggestions, carry-over proposals and calendar entries are derived. Amended. **Owner** (schema 3; accepted 2026-12-10).\
 **ADR-009** [Gestures to the domain](../002-holiday-planner/concept.md) — extended: drag, click and preview name their layer (bookings or Brückentage); booking a suggestion is an edit with its reversing request; the host still keeps nothing between messages.
 
@@ -107,6 +110,12 @@ Project-wide ones live in `docs/decisions/`. **Owner** = hard to undo, cost or s
 **Decision:** Under `forced-colors: active` the planner's cells set `forced-color-adjust: none` and paint only with CSS system colours (Canvas, CanvasText, Highlight, HighlightText, Mark, MarkText, GrayText, LinkText); every mark also carries a cue beyond colour — the «½» sign, a Tipp sign, solid or dashed edges — in every theme. Past days and dim text use a colour token of at least 4.5:1 instead of opacity.\
 **Rejected alternatives:** the browser's own forced colours — every background mark vanishes · a separate high-contrast stylesheet — a second set to keep in step.\
 **Consequences:** the normal looks change only in the dimmed colours and the two signs.
+
+### ADR-018: Reach and allowance — one span (feature only)
+**Context:** The switch's end (`YearSwitch`, Domain) and the public-holiday allowance (`PublicHolidayLoads`, Application) each name "next year" as their own literal; outcome 9 widens both, and a year in reach shows its public holidays only while the allowance covers it.\
+**Decision:** The domain names the span once: `YearSwitch` carries the years ahead (2) and ends at this year + 2; the allowance — last year to this year + those years — reads the same value. The lower ends stay apart: the switch reaches back to the oldest kept fact's year, the allowance stops at last year (NFR-001). The App's needs of a shown year (it and the year before) move from the App to Application, so the CLI's dry run (Phase-5) asks exactly what the App would.\
+**Rejected alternatives:** two literals, as 0.8.0 has them — the next change of the reach would move one: a year in reach without its public holidays, or requests for years nobody sees · the span as a setting — a person could widen what the app sends.\
+**Consequences:** the bridge refuses a year beyond the reach after its need has run, and that need sends nothing, since the allowance stops where the reach does; changing the reach changes NFR-001's allowance — a privacy decision, the owner's (vision driver).
 
 ## 3. Static Architecture
 
@@ -163,7 +172,8 @@ flowchart TB
 
 ### Solution Structure
 002's tree. New: `Wtt.Domain/Planning` — day off, suggestions, calendar entries, carry-over; `Wtt.Application/Planning` — the calendar text; `Wtt.Infrastructure/Storage` — schema step 3;
-`Wtt.App/Bridge` — the calendar handler; `src/ui/src/screens` — the day cell split from the grid, the suggestions panel; `tests/Wtt.Rules.Tests` — BR-021…BR-025, one file each.
+`Wtt.App/Bridge` — the calendar handler; `src/ui/src/screens` — the day cell split from the grid, the suggestions panel; `tests/Wtt.Rules.Tests` — BR-021…BR-025, one file each;
+`Wtt.Application/PublicHolidays` — the needs of a shown year, moved from `Wtt.App/Data` (ADR-018).
 
 ## 4. Behavioral Specification
 
@@ -270,7 +280,7 @@ through `wtt-cli plan` and `wtt-cli calendar` on scratch data files (both requir
 | 1, 2, 11 | Repository, CI/CD, tests | Phase-1 — rule tests BR-021…BR-025 and the three amended; Phase-4 — release by tag (ADR-005) |
 | 6, 7, 12 | Observability, operations | Phase-3 — a failed file write goes to the error log, the UI says it was not saved; rows 3–5, 8 and 13 out of scope (no cloud, account or secret) |
 | 9, 10 | Data, integration | Phase-1 — schema 3 forward-only (ADR-004, ADR-008); the iCalendar subset (ADR-015) |
-| 14 | Network silence, security | Phase-3 — no connection while saving; the page names no path or content (ADR-015). Phase-4 — the network probe (NFR-001) |
+| 14 | Network silence, security | Phase-3 — no connection while saving; the page names no path or content (ADR-015). Phase-4 — the network probe (NFR-001). Phase-5 — the allowance widened to this year + 2, no new endpoint, header or parameter; the requests a shown year makes counted by `wtt-cli plan --dry-run` (NFR-001, ADR-007, ADR-018) |
 | 16 | Accessibility | Phase-4 — keyboard in aligned rows, contrast themes, dim text (ADR-016, ADR-017, NFR-008) |
 
 ### Human dependencies
@@ -278,10 +288,14 @@ through `wtt-cli plan` and `wtt-cli calendar` on scratch data files (both requir
 |------------|-----|-------|
 | The employer's 2027 Brückentage at hand, and classic and new Outlook on the target laptop for the import (Outlook there runs only under the owner's own mailbox, where a QA agent may not create a calendar) | Owner | M1 |
 | A time agreed for live checks that open the app on the target laptop | Owner | Phases 2–4 |
+| A sitting on the target laptop to install the build and plan a day in 2028 (Phase-5's checks open no window) | Owner | M3 |
 
 ### Decisions the owner took at the gate (2026-12-10)
 1. **Schema 3 is forward-only** (ADR-004, ADR-008), accepted: once the 0.8.0 Recorder has migrated the data file, 0.7.0 refuses it as newer; going back means an empty data file.
 2. **The app writes a file outside its data folder** (ADR-015, security), accepted: only through Windows' save dialog, where the person chooses, with content the host builds; the page can name neither. The keep/cut table (§7) is decided.
+
+### Decisions for the owner at the gate (v1.2.0)
+3. **More public-holiday requests** (NFR-001, ADR-007, ADR-018; privacy) — already approved in vision v1.6.0 and brief v1.1.0 (decision 19); the gate confirms the wording: once per canton and year for last year, this year and the next two years when not stored, each still naming only country, canton and year, the retry rules unchanged. ADR-018 ties the allowance to the reach, so any later change of the reach comes back to the owner as a change of NFR-001.
 
 ### Phase 1: The core knows three kinds of day off
 **Goal:** Every new rule holds on synthetic plans, a calendar file is written from them in the agreed format, and suggestions are measured fast enough — the riskiest premises (the rules,
@@ -325,7 +339,7 @@ never a file copy) into a trial folder under `%TEMP%`, outside the repository, w
 | AC-2.1 | ZH 2027: «Brückentage eintragen» → clicks on Fri 07.05 show «Brückentag», «½ Brückentag», none, and Enter on the focused day does the same; with Knabenschiessen ticked, clicks on Mon 13.09 show «½ Brückentag», none, and a drag over 13.–14.09 marks 13.09 «½ Brückentag» and 14.09 «Brückentag»; a drag over 22.–26.12 marks 22.–24.12; «Rückgängig» restores each; while on, no click, key or drag changes a booking; «Fertig», reached by Tab, or Escape returns to booking | FR-016, UC-012, BR-022 |
 | AC-2.2 | In year and week, Fri 07.05 marked «Brückentag» cannot be booked; Fri 24.12 marked «½ Brückentag» takes a click as «½ Ferien»; the recorded week of 11.05.2026, with a Brückentag on Fri 15.05.2026, marks Do «Feiertag · Auffahrt», Fr «Brückentag» beside unchanged times | FR-010, FR-016, UC-009, BR-015, BR-021 |
 | AC-2.3 | Fri 07.05 without a Brückentag is marked as a Tipp, its title «Tipp: 1 Ferientag verbindet freie Tage»; with one on Thu 11.11, Fri 12.11 is too; no hint, legend or title says «Brückentag» for it | FR-016, BR-020 |
-| AC-2.4 | AC-1.4's 2026 bookings: the bar shows «Übertrag 3» beside yearly, taken, planned and left; «Mein Jahr» proposes 3, typing 5 shows 5, emptying returns to 3; with 0 and nothing typed the figure is absent; with canton ZH in 2026, a 2026 booking, 2026's public holidays not stored and their request failing (source blocked) it reads «vorläufig». Under a network probe, with this year C, a scratch data file holding ZH saved for C−1 (`wtt-cli plan`) and only ZH C stored (`wtt-cli import-holidays`), the App opened in a week inside C: showing C in the planner makes exactly one request, for ZH C−1; then showing C−1 makes none (C−2 lies outside last to next); showing C+1 makes one, for ZH C+1 | FR-008, FR-017, UC-007, BR-017, BR-023 |
+| AC-2.4 | AC-1.4's 2026 bookings: the bar shows «Übertrag 3» beside yearly, taken, planned and left; «Mein Jahr» proposes 3, typing 5 shows 5, emptying returns to 3; with 0 and nothing typed the figure is absent; with canton ZH in 2026, a 2026 booking, 2026's public holidays not stored and their request failing (source blocked) it reads «vorläufig». Under a network probe, with this year C, a scratch data file holding ZH saved for C−1 (`wtt-cli plan`) and only ZH C stored (`wtt-cli import-holidays`), the App opened in a week inside C: showing C in the planner makes exactly one request, for ZH C−1; then showing C−1 makes none (C−2 lies outside the allowance); showing C+1 makes one, for ZH C+1 | FR-008, FR-017, UC-007, BR-017, BR-023 |
 | AC-2.5 | A trial copy of a data file without Brückentage or typed numbers and nothing booked last year shows the same four figures, marks and counts in year and week as 0.7.0 (screenshots side by side) | FR-016, FR-017, UC-006 |
 | AC-2.6 | Every new text is German with Swiss formats; a de-CH copy lacking «Brückentag» or «Übertrag» fails verify | FR-016, FR-017 |
 | AC-2.7 | At M1, AC-1.7's file from the trial folder, imported by the owner into classic and into new Outlook on the target laptop, opens as its own calendar «Ferien 2027» with the 5 all-day entries shown as out of office and no reminder; screenshots recorded by QA | FR-020, UC-014 |
@@ -354,7 +368,7 @@ never a file copy) into a trial folder under `%TEMP%`, outside the repository, w
 **Rides along:** `tools/run.ps1 -Install` (runs the built per-user installer over the installed app); the tag-built release and winget manifest (ADR-005); at close the README (Tipp text, screenshots,
 new screens), `docs/architecture.md`, CLAUDE.md (test count, `wtt-cli calendar`, the new `run.ps1` switches) and `docs/ideas/repairs.md` (contrast row done, the data-file-copy row reworded).\
 **Parallel:** the parts beside the grid with Phase-2; grid and keyboard after Phase-2's day-cell split, beside Phase-3; each phase styles its own new marks for contrast themes, AC-4.4 is proven last over all of them; `styles.css` and the locale files shared, each phase in its own section; the release once Phase-3 has closed.\
-**Milestone:** M2 — the owner upgrades the installed app to 0.8.0 on the target laptop, then enters the real Brückentage, books from «Vorschläge» and imports «Ferien 2027.ics» into their Outlook: `pwsh tools/run.ps1 -Installer -Install -Version 0.8.0`. The done gate follows.\
+**Milestone:** M2 — the owner upgrades the installed app to 0.8.0 on the target laptop, then enters the real Brückentage, books from «Vorschläge» and imports «Ferien 2027.ics» into their Outlook: `pwsh tools/run.ps1 -Installer -Install -Version 0.8.0`. Phase-5 follows.\
 **Scope:** aligned rows with the weekday header, week numbers, the keyboard in aligned rows, contrast themes and dim text; network probe; upgrade; release.\
 **Constraints:** CSS and markup only for layout and themes; no update code in the app.\
 **References:** ADR-016 (grid), ADR-017 (contrast), ADR-004 (store) · FR-007 (year planner), FR-019 (aligned, week numbers), UC-006
@@ -368,6 +382,34 @@ new screens), `docs/architecture.md`, CLAUDE.md (test count, `wtt-cli calendar`,
 | AC-4.4 | Each planner text measures at least 4.5:1 against its cell in the light and dark looks; in Windows 11's contrast themes Aquatic and Desert, screenshots show every NFR-008 mark distinct, the «½» and Tipp signs visible | FR-007, UC-006 |
 | AC-4.5 | Installed 0.8.0 over 0.7.0 migrates the data file to schema 3 within 60 s, every week and year shows as before; for 1 h with planner, suggestions and a saved file, only NFR-001's connections occur | FR-007, FR-019 |
 | AC-4.6 | A version tag publishes installer and CLI with SHA-256 hashes; the winget-pkgs pull request passes validation | FR-007 |
+
+### Phase 5: Two years ahead
+**Goal:** The year switch reaches from last year to this year + 2, and the furthest year plans like any other — its public holidays load, Tipp, «Vorschläge», bookings and Brückentage count, its
+«Übertrag» follows from the year before — while no request goes beyond the widened allowance. One phase: the reach without the allowance shows a year without its public holidays, the allowance
+without the reach requests a year nobody sees (ADR-018).\
+**Stop point:** The owner plans a day in 2028 on the installed app.\
+**Rides along:** `wtt-cli plan` names the year before and after as the year answer carries them, and `plan --dry-run` prints each public-holiday request the App would send to show the year — through
+the App's own needs and loads over the data file, the source swapped for one that prints the request and sends, stores and logs nothing; the load line's out-of-range text in the de-CH locale and the
+CLI; at close the README's reach and allowance sentences and `docs/architecture.md` (the load states, the network table); CLAUDE.md is the coordinator's.\
+**Parallel:** none — one developer's small change across Domain, Application, the CLI and one locale text; the QA's checks follow the build, none opening a window.\
+**Milestone:** M3 — the owner installs the build over 0.8.0 on the target laptop, switches the planner to 2028, sees its public holidays, Tipp and «Vorschläge», and plans a day there:
+`pwsh tools/run.ps1 -Installer -Install -Version 0.8.0`. The done gate follows.\
+**Scope:** the span in the domain and the allowance read from it; the needs of a shown year in Application; the CLI's dry run and year header; the texts naming the allowance.\
+**Constraints:** no business rule changes — BR-017, BR-020, BR-021, BR-023 and BR-024 hold as written for any year in reach, and the 25 rule tests stay as they are; the UI computes nothing — the
+year before and after come from the host; no new package; Domain and Application open no connection (the architecture test unchanged).\
+**References:** ADR-007 (allowance), ADR-013 (year before), ADR-014 (suggestions), ADR-018 (one span) · FR-007 (year planner), FR-021 (two years ahead), UC-006, BR-017, BR-020, BR-021, BR-023,
+BR-024, NFR-001 (requests)
+
+**Acceptance Criteria:**
+| AC | Criteria | Traces To |
+|----|----------|-----------|
+| AC-5.1 | A scratch data file with synthetic history from 05.01.2026 on (`import-xml`), `wtt-cli plan --today 2026-12-11`: `--year 2025` shows with no year before, `--year 2028` with year before 2027 and none after; `--year 2024` and `--year 2029` are refused `yearOutOfRange`, naming 2025 to 2028; with history from 2024 on, `--year 2024` shows. With `--today 2027-01-01`: 2026 and 2029 show, 2025 and 2030 are refused, naming 2026 to 2029 | FR-021, FR-007 |
+| AC-5.2 | A scratch file with «Mein Jahr» saved for 2025 with canton ZH and only ZH 2026 stored, `--today 2026-12-11`: `plan --year 2028 --dry-run` prints exactly two requests, ZH 2027 and ZH 2028, each identical to what `wtt-cli holidays --canton ZH --year <year> --dry-run` prints; with ZH 2027 imported, only ZH 2028; with ZH 2028 imported too, none. With `--today 2027-01-01`: `--year 2029` prints ZH 2028 and ZH 2029; `--year 2026` prints none (2025 lies outside the allowance, 2026 is stored). A network probe sees no connection during these runs | FR-021 |
+| AC-5.3 | `plan --year 2028 --today 2026-12-11` with ZH in force and 2028 not stored reads "not loaded; counts may change", never "outside"; with history from 2024 and ZH saved for 2024, `--year 2024` reads "not loaded, outside last year to the year after next"; the de-CH locale's out-of-range line reads «Feiertage nicht geladen: sie werden nur vom letzten bis zum übernächsten Jahr geladen.» | FR-021 |
+| AC-5.4 | ZH 2028 stored, 100 %, 20 days, nothing booked, `plan --year 2028 --today 2026-12-11 --suggestions`: Fri 26.05 and Mon 31.07 are Tipps; the first four suggestions are 25.–28.05 (4 days for 1), 29.07.–01.08. (4 for 1), 23.–31.12. (9 for 3), 08.–17.04. (10 for 4), in that order. On a fresh copy, `--employer-click 2028-05-26` leaves yearly 20 and Fri 26.05 with no work share and no Tipp; 25.–28.05 is no longer listed, 20.–28.05 (9 for 3) is. On another, `--click 2028-07-31` books it whole: planned 1, left 19, and 29.07.–01.08. is no longer listed | FR-021, BR-020, BR-021, BR-024 |
+| AC-5.5 | AC-5.4's file with 17 days booked on 2027 workdays and ZH 2027 stored: 2028 shows Übertrag 3, yearly 20, left 23; `--carry-over 5` saved for 2027 makes 2028's Übertrag 8; without ZH 2027 stored, 2028's Übertrag is provisional | FR-021, BR-017, BR-023 |
+| AC-5.6 | Verify passes as before: 25 rule tests, BR-001…BR-025 each as written, and the architecture test; the UI type check passes with no change to the bridge contract | FR-021, BR-017, BR-023, BR-024 |
+| AC-5.7 | At M3, on the installed build on the target laptop, the owner's planner steps with › to 2028 and offers no year after it; 2028 shows ZH 2028's public holidays as loaded, Fri 26.05 as a Tipp and its «Vorschläge»; a day the owner books there counts in 2028's figures; ‹ steps back to last year or the oldest kept fact's year | FR-021, UC-006 |
 
 ## 7. Agent-introduced in this version
 
@@ -397,3 +439,5 @@ new screens), `docs/architecture.md`, CLAUDE.md (test count, `wtt-cli calendar`,
 | K22 | «Fertig» ends the entry mode and with it the undo of its last change | Undo keeps only the last change of the mode in view | agent (how) | Keep (owner) |
 | K23 | BR-022 amended: a date with only half a working day left beside its public holidays (Knabenschiessen, Mon 13.09.2027) takes a half Brückentag only — click none → half → none, a drag sets it half | A whole one would claim a half already off | owner, M1 | Keep (owner) |
 | K24 | The «Brückentage eintragen» banner shows the year's total of Brückentage | Needs a host field | Phase-2 (how) | Cut (owner, M1): the banner counts the running drag's days |
+| K25 | The planner's marks checked in Windows' real contrast themes (Aquatic, Desert) — only emulated so far; in Aquatic a suggestion and a drag preview differ by edge style only | Low debt found at Phase-4 | Phase-4 (M2) | To `docs/ideas/repairs.md` (owner, 2026-12-11) |
+| K26 | The README's screenshots (`docs/images/year-planner.png`, `week.png`) renewed — they show 0.7.0 | Low debt found at Phase-4 | Phase-4 (M2) | To `docs/ideas/repairs.md` (owner, 2026-12-11) |
