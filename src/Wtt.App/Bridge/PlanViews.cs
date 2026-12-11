@@ -4,6 +4,7 @@ using Wtt.Application.PublicHolidays;
 using Wtt.Domain.Planning;
 using Wtt.Domain.Time;
 using static Wtt.App.Bridge.BridgeValues;
+using StoredLayout = Wtt.Application.Ports.YearLayout;
 
 namespace Wtt.App.Bridge;
 
@@ -21,8 +22,10 @@ internal static class PlanViews
         Day(plan.Today),
         LayoutOf(plan.Layout),
         Counts(plan.Counts),
+        new CarryOverView(plan.CarryOver.Amount.Value, plan.CarryOver.Typed, plan.CarryOver.Provisional),
         Load(plan.Load, zone),
-        [.. plan.Months.Select(month => new MonthView(month.Month, [.. month.Days.Select(PlanDayOf)]))]);
+        [.. plan.Months.Select(month => new MonthView(month.Month, [.. month.Days.Select(PlanDayOf)]))],
+        [.. plan.Suggestions.Select(SuggestionOf)]);
 
     /// <param name="anchor">Where the drag began.</param>
     /// <param name="to">Where the pointer is now.</param>
@@ -31,6 +34,7 @@ internal static class PlanViews
         Day(anchor <= to ? anchor : to),
         Day(anchor <= to ? to : anchor),
         [.. preview.Days.Select(day => new PreviewDay(Text(day.Date), PartOf(day.Booking)))],
+        [.. preview.EmployerDays.Select(day => new PreviewEmployerDay(Text(day.Date), PartOf(day.EmployerDay)))],
         Counts(preview.CountsAfter),
         preview.Change.Value);
 
@@ -71,6 +75,7 @@ internal static class PlanViews
         view.PrefilledYearlyDays.Value,
         view.Canton,
         Cantons.All,
+        new CarryOverSettingView(view.CarryOver.Typed?.Value, view.CarryOver.Proposal.Value, view.CarryOver.Provisional),
         [.. view.Offered.Select(offered => new OfferedHolidayView(Day(offered.Entry.Date), PartOf(offered.Entry.Share), NameOf(offered.Entry), offered.Ticked))],
         Load(view.Load, zone),
         new HolidaySourceView(view.Source.Name, view.Source.Licence));
@@ -79,46 +84,64 @@ internal static class PlanViews
         input.Pensum,
         [.. input.Weekdays.Select(use => use == WeekdayUse.Free ? WorkShare.None : WorkShare.Whole)],
         input.YearlyDays is { } halfDays ? new HalfDays(halfDays) : null,
-        input.Canton);
+        input.Canton,
+        input.CarryOver is { } carriedOver ? new HalfDays(carriedOver) : null);
 
-    /// <summary>The marks of what counts on a date: a public holiday or a free day, and a booking as it counts — none where it counts 0.</summary>
+    /// <summary>
+    /// The marks of what counts on a date: each day off — a public holiday that counts, a Brückentag, a free weekday — and a
+    /// booking as it counts, none where it counts 0. A free weekday is marked where no public holiday counts on it.
+    /// </summary>
     public static IReadOnlyList<DayMark> Marks(DayStatus status)
     {
         var marks = new List<DayMark>();
-        if (status.Kind == DayKind.PublicHoliday)
+        if (status.PublicHolidayShare != WorkShare.None)
         {
             var kind = status.PublicHolidayShare == WorkShare.Whole ? MarkKind.PublicHoliday : MarkKind.HalfPublicHoliday;
-            marks.Add(new DayMark(kind, [.. status.CountingHolidays.Select(NameOf).Distinct(StringComparer.Ordinal)]));
+            marks.Add(new DayMark(kind, [.. status.CountingPublicHolidays.Select(NameOf).Distinct(StringComparer.Ordinal)]));
         }
-        else if (status.Kind == DayKind.FreeDay)
+
+        if (status.EmployerDayShare != WorkShare.None)
         {
-            marks.Add(new DayMark(MarkKind.FreeDay, []));
+            marks.Add(new DayMark(status.EmployerDayShare == WorkShare.Whole ? MarkKind.EmployerDay : MarkKind.HalfEmployerDay, []));
+        }
+
+        if (status.PublicHolidayShare == WorkShare.None && status.Date.IsMondayToFriday() && status.WeekdayShare == WorkShare.None)
+        {
+            marks.Add(new DayMark(MarkKind.FreeWeekday, []));
         }
 
         if (status.Counted > HalfDays.Zero)
         {
-            marks.Add(new DayMark(status.Counted >= DayPart.Whole.Amount() ? MarkKind.Holiday : MarkKind.HalfHoliday, []));
+            marks.Add(new DayMark(status.Counted >= DayPart.Whole.Amount() ? MarkKind.Booked : MarkKind.HalfBooked, []));
         }
 
         return marks;
     }
 
-    /// <exception cref="BridgeRefusalException">A date that does not read, or a day or tick missing.</exception>
+    /// <exception cref="BridgeRefusalException">A date that does not read, or a day, tick or Brückentag missing.</exception>
     public static PlanChange Change(RestoreRequest request)
     {
-        if (request.Days.Any(day => day is null) || request.Ticks.Any(tick => tick is null))
+        if (request.Days.Any(day => day is null) || request.Ticks.Any(tick => tick is null) || request.EmployerDays.Any(day => day is null))
         {
             throw new BridgeRefusalException(RefusalCode.Malformed);
         }
 
         return new PlanChange(
             [.. request.Days.Select(day => new BookingChange(Date(day.Date), DayPartOf(day.Before), DayPartOf(day.After)))],
-            [.. request.Ticks.Select(tick => new TickChange(Date(tick.Date), DayPartOf(tick.Share), tick.Before, tick.After))]);
+            [.. request.Ticks.Select(tick => new TickChange(Date(tick.Date), DayPartOf(tick.Share), tick.Before, tick.After))],
+            [.. request.EmployerDays.Select(day => new EmployerDayChange(Date(day.Date), DayPartOf(day.Before), DayPartOf(day.After)))]);
     }
 
-    public static MonthLayout LayoutOf(YearLayout layout) => layout == YearLayout.Rows ? MonthLayout.Rows : MonthLayout.Columns;
+    public static PlanLayer LayerOf(Layer layer) => layer switch
+    {
+        Layer.Bookings => PlanLayer.Bookings,
+        Layer.EmployerDays => PlanLayer.EmployerDays,
+        _ => throw new BridgeRefusalException(RefusalCode.Malformed),
+    };
 
-    public static YearLayout LayoutOf(MonthLayout layout) => layout == MonthLayout.Rows ? YearLayout.Rows : YearLayout.Columns;
+    public static YearLayout LayoutOf(StoredLayout layout) => layout == StoredLayout.Rows ? YearLayout.Rows : YearLayout.Columns;
+
+    public static StoredLayout LayoutOf(YearLayout layout) => layout == YearLayout.Rows ? StoredLayout.Rows : StoredLayout.Columns;
 
     private static PlanDay PlanDayOf(DayPlan day)
     {
@@ -129,36 +152,58 @@ internal static class PlanViews
             {
                 DayKind.Workday => DayType.Workday,
                 DayKind.Weekend => DayType.Weekend,
-                DayKind.FreeDay => DayType.FreeDay,
+                DayKind.FreeWeekday => DayType.FreeWeekday,
+                DayKind.EmployerDay => DayType.EmployerDay,
                 DayKind.PublicHoliday => DayType.PublicHoliday,
                 _ => throw new ArgumentOutOfRangeException(nameof(day), status.Kind, "Unknown day kind."),
             },
+            WeekOf(status.Date).Number,
             ShareOf(status.Share),
             PartOf(status.Booking),
             status.Counted.Value,
             ShareOf(status.PublicHolidayShare),
-            [.. (status.Holiday?.Entries ?? []).Select(onDay => new PublicHolidayView(
+            [.. status.Off.PublicHolidays.Select(onDay => new PublicHolidayView(
                 NameOf(onDay.Entry), PartOf(onDay.Entry.Share), onDay.Counts, onDay.Entry.Offered, onDay.Ticked))],
-            status.Bridge,
+            PartOf(status.Off.EmployerDay),
+            status.Tip,
             day.Past,
             day.Today,
-            day.OnClick switch
-            {
-                EditKind.Nothing => ClickOutcome.Nothing,
-                EditKind.BookedWhole => ClickOutcome.BookedWhole,
-                EditKind.BookedHalf => ClickOutcome.BookedHalf,
-                EditKind.Removed => ClickOutcome.Removed,
-                _ => throw new ArgumentOutOfRangeException(nameof(day), day.OnClick, "A click changes a booking or nothing."),
-            });
+            ClickOf(day.OnClick),
+            ClickOf(day.OnEmployerClick));
     }
 
+    private static SuggestionView SuggestionOf(Suggestion suggestion) => new(
+        Day(suggestion.From),
+        Day(suggestion.To),
+        suggestion.DaysOff,
+        suggestion.Cost.Value,
+        [.. suggestion.Bookings.Select(booking => new PreviewDay(Text(booking.Date), PartOf(booking.After)))]);
+
+    private static ClickOutcome ClickOf(EditKind kind) => kind switch
+    {
+        EditKind.Nothing => ClickOutcome.Nothing,
+        EditKind.BookedWhole => ClickOutcome.BookedWhole,
+        EditKind.BookedHalf => ClickOutcome.BookedHalf,
+        EditKind.Removed => ClickOutcome.Removed,
+        EditKind.SetWhole => ClickOutcome.SetWhole,
+        EditKind.SetHalf => ClickOutcome.SetHalf,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A click changes a booking, a Brückentag or nothing."),
+    };
+
     private static YearCounts Counts(YearLedger counts) => new(
-        counts.Yearly.Value, counts.Taken.Value, counts.Planned.Value, counts.Left.Value, counts.TakenPermille, counts.PlannedPermille);
+        counts.Yearly.Value,
+        counts.CarriedOver.Value,
+        counts.Taken.Value,
+        counts.Planned.Value,
+        counts.Left.Value,
+        counts.TakenPermille,
+        counts.PlannedPermille);
 
     private static RestoreRequest Restore(int year, PlanChange reverse) => new(
         year,
         [.. reverse.Bookings.Select(booking => new RestoreDay(Text(booking.Date), PartOf(booking.Before), PartOf(booking.After)))],
-        [.. reverse.Ticks.Select(tick => new RestoreTick(Text(tick.Date), PartOf(tick.Share), tick.Before, tick.After))]);
+        [.. reverse.Ticks.Select(tick => new RestoreTick(Text(tick.Date), PartOf(tick.Share), tick.Before, tick.After))],
+        [.. reverse.EmployerDays.Select(day => new RestoreEmployerDay(Text(day.Date), PartOf(day.Before), PartOf(day.After)))]);
 
     /// <summary>The name of the entry a tick edit ticked or unticked, as the year after the edit holds it.</summary>
     private static string? TickedName(PlanEdit edit)
@@ -171,7 +216,7 @@ internal static class PlanViews
         var entry = edit.Year.Months
             .SelectMany(month => month.Days)
             .Where(day => day.Status.Date == tick.Date)
-            .SelectMany(day => day.Status.Holiday?.Entries ?? [])
+            .SelectMany(day => day.Status.Off.PublicHolidays)
             .FirstOrDefault(onDay => onDay.Entry.Share == tick.Share);
         return entry is null ? null : NameOf(entry.Entry);
     }
@@ -203,6 +248,9 @@ internal static class PlanViews
         EditKind.Removed => EditOutcome.Removed,
         EditKind.Ticked => EditOutcome.Ticked,
         EditKind.Unticked => EditOutcome.Unticked,
+        EditKind.Set => EditOutcome.Set,
+        EditKind.SetWhole => EditOutcome.SetWhole,
+        EditKind.SetHalf => EditOutcome.SetHalf,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown edit kind."),
     };
 }

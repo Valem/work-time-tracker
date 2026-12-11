@@ -89,6 +89,7 @@ internal sealed class BridgeHost(BridgeHandlers handlers, ErrorLog log)
             PlanRefusal.NotOptionalHoliday => RefusalCode.NotOptionalHoliday,
             PlanRefusal.NoCanton => RefusalCode.NoCanton,
             PlanRefusal.ValueOutOfRange => RefusalCode.ValueOutOfRange,
+            PlanRefusal.SuggestionGone => RefusalCode.SuggestionGone,
             _ => RefusalCode.Failed,
         },
         DataFileException or SqliteException or InvalidDataException or IOException or UnauthorizedAccessException => RefusalCode.DataFileUnreadable,

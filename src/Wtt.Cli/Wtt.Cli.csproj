@@ -16,6 +16,11 @@
     <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
 
+  <!-- The calendar file's texts are the App host's, so a file the CLI writes equals the App's but for its time stamp. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\Wtt.App\HostMessages.resx" Link="HostMessages.resx" LogicalName="Wtt.Cli.HostMessages.resources" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Wtt.Infrastructure\Wtt.Infrastructure.csproj" />
     <ProjectReference Include="..\Wtt.PublicHolidays\Wtt.PublicHolidays.csproj" />

@@ -1,6 +1,6 @@
 # Work Time Tracker — Vision
 
-**Version:** v1.4.2 — approved 2026-11-05
+**Version:** v1.6.0 — approved 2026-12-11
 
 ## Problem
 Keeping track of working hours by hand is effort that is easily forgotten, while the     [you]
@@ -34,9 +34,11 @@ overview and for typing them into the employer's timesheet.
 - **Data never leaves the laptop** — no cloud, no account, nothing about the person's    [you]
   hours or holidays sent anywhere. Rules out sync between devices and any online service
   that receives them. The app fetches the public holidays of the person's canton from an
-  open source: once per canton and year for last, this and next year, once per click to
+  open source: once per canton and year for last year, this year and the next two years, once per click to
   reload them, and after a failure once more at the next start or at a need an hour
-  later; each request names only the country, canton and year. The browser engine that
+  later; each request names only the country, canton and year. A file the person saves
+  themselves, such as their holidays as a calendar file, is theirs to move; the app
+  sends it nowhere. The browser engine that
   shows the screens may make its own update, time and configuration checks to Microsoft;
   they carry no data.
 - **Free, no running cost** — no subscription, server or paid certificate. Rules out    [you]

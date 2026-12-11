@@ -81,11 +81,13 @@ export interface Language {
   readonly segments: Readonly<Record<SegmentKind, string>>;
   /** What counts on a day of the week, beside its times; a public holiday's with the names of those that count. */
   readonly marks: {
-    readonly holiday: string;
-    readonly halfHoliday: string;
+    readonly booked: string;
+    readonly halfBooked: string;
     readonly publicHoliday: (names: readonly string[]) => string;
     readonly halfPublicHoliday: (names: readonly string[]) => string;
-    readonly freeDay: string;
+    readonly employerDay: string;
+    readonly halfEmployerDay: string;
+    readonly freeWeekday: string;
   };
   readonly planner: Planner;
   readonly myYear: MyYear;
@@ -156,7 +158,13 @@ export interface Planner {
   readonly taken: string;
   readonly planned: string;
   readonly left: string;
+  /** «Übertrag»: last year's remaining days, proposed or typed, added to this year's. */
+  readonly carriedOver: string;
+  /** Beside the Übertrag while its proposal may still change: last year's public holidays are missing. */
+  readonly provisional: string;
   readonly meter: (taken: string, planned: string, yearly: string) => string;
+  /** The meter where an Übertrag shows: taken and planned of the yearly days and the Übertrag together. */
+  readonly meterCarriedOver: (taken: string, planned: string, yearly: string, carriedOver: string) => string;
   /** While dragging: the dates covered, the change in days and what is left after it. */
   readonly live: (span: string, change: string, left: string) => string;
   readonly layout: string;
@@ -170,19 +178,54 @@ export interface Planner {
   readonly countsNothing: string;
   readonly offered: (name: string) => string;
   readonly granted: (name: string) => string;
-  readonly bridge: string;
+  /** One holiday day here joins days off. */
+  readonly tip: string;
+  /** The sign a day with a half mark shows in every theme, beside its date; the title says what is half. */
+  readonly halfSign: string;
   readonly today: string;
-  /** What a click on the day would change: its booking, or nothing. */
+  /** The ISO week number a Monday's cell shows, and its title names. */
+  readonly weekNumber: (week: number) => string;
+  /** What a click on the day would change: its booking or its Brückentag, or nothing. */
   readonly onClick: Readonly<Record<ClickOutcome, string>>;
+  /** What a click on the day would change while «Brückentage eintragen» is on. */
+  readonly onEmployerClick: Readonly<Record<ClickOutcome, string>>;
   readonly dayTitle: (day: string, parts: readonly string[]) => string;
   readonly legend: {
     readonly holiday: string;
     readonly halfHoliday: string;
     readonly publicHoliday: string;
+    readonly employerDay: string;
     readonly offered: string;
     readonly freeDay: string;
     readonly weekend: string;
-    readonly bridge: string;
+    readonly tip: string;
+  };
+  /** «Brückentage eintragen»: the switch, the banner while it is on, and the message after each of its changes. */
+  readonly entry: {
+    readonly start: string;
+    readonly heading: string;
+    readonly instruction: string;
+    /** While dragging: the dates covered and how many Brückentage the drag sets, or removes. */
+    readonly live: (span: string, dates: number, removing: boolean) => string;
+    readonly done: string;
+    readonly doneHint: string;
+    readonly edits: {
+      readonly set: (span: string) => string;
+      readonly setWhole: (date: string) => string;
+      readonly setHalf: (date: string) => string;
+      /** Removed from one date, or from the dates of a drag. */
+      readonly removed: (span: string, oneDate: boolean) => string;
+    };
+  };
+  /** «Kalenderdatei»: the year's booked holidays saved as a file to import into Outlook, and the message after it. */
+  readonly calendarFile: {
+    readonly button: string;
+    readonly hint: (year: string) => string;
+    /** Saved: the file's name and entries; it is a copy, renewed by deleting the year's calendar in Outlook and importing again. */
+    readonly saved: (fileName: string, entries: number, year: string) => string;
+    /** Nothing booked in the year counts: no file, no dialog. */
+    readonly empty: (year: string) => string;
+    readonly close: string;
   };
   /** A change of days, its size already formatted, the change in half days given for the plural: 1 Tag, 6 Tage. */
   readonly days: (amount: string, halfDays: number) => string;
@@ -196,6 +239,17 @@ export interface Planner {
   };
   readonly undo: string;
   readonly undone: string;
+  /** «Vorschläge»: stretches where few holiday days give many days off in a row, as the host lists them. */
+  readonly suggestions: {
+    readonly heading: string;
+    /** Its days off and its cost, the cost already formatted and given in half days for the plural: 10 Tage frei für 4 Ferientage. */
+    readonly offer: (daysOff: number, cost: string, costHalfDays: number) => string;
+    /** Its title: the dates, the offer, and that a click books it. */
+    readonly title: (span: string, offer: string) => string;
+    readonly none: string;
+    /** While «Brückentage eintragen» is on: a suggestion is booked after «Fertig». */
+    readonly entering: string;
+  };
 }
 
 /** «Mein Jahr»: the year's settings, the public holidays to tick, their load state and source. */
@@ -210,6 +264,10 @@ export interface MyYear {
   readonly free: string;
   readonly yearlyDays: string;
   readonly prefilled: (days: string) => string;
+  /** The Übertrag field: a typed number of days, or empty for the proposal. */
+  readonly carryOver: string;
+  /** Under the Übertrag field: what an empty field takes — last year's remaining days, maybe still provisional. */
+  readonly carryOverProposal: (days: string, provisional: boolean) => string;
   readonly canton: string;
   readonly noCanton: string;
   readonly cantonHint: string;

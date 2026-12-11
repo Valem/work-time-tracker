@@ -11,9 +11,11 @@ namespace Wtt.App.Bridge;
 /// each handler to its message. The host supplies the navigation and the calendar — the current week, previous and next
 /// Mondays, ISO weeks, the planner's months and days — so the UI never steps a date or reads a clock.
 /// </summary>
-internal sealed class BridgeHandlers(Task<AppServices> services, Func<bool> recorderRunning, TimeProvider clock)
+internal sealed class BridgeHandlers(Task<AppServices> services, Func<bool> recorderRunning, TimeProvider clock, ISaveDialog saveDialog)
 {
     public PlannerHandlers Planner { get; } = new(services, clock);
+
+    public CalendarHandlers Calendar { get; } = new(services, saveDialog);
 
     /// <summary>
     /// The week's days with their times, timelines and, beside them, the marks of what counts on each; showing it needs its

@@ -56,6 +56,21 @@ internal static class Plans
 
     public static HalfDays Days(decimal days) => HalfDays.Exactly(days) ?? throw new ArgumentException($"{days} is not in half days.");
 
+    /// <summary>The first <paramref name="count"/> dates Monday to Friday from <paramref name="from"/> on.</summary>
+    public static string[] MondaysToFridays(string from, int count)
+    {
+        var dates = new List<string>();
+        for (var date = D(from); dates.Count < count; date = date.AddDays(1))
+        {
+            if (date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            {
+                dates.Add($"{date:yyyy-MM-dd}");
+            }
+        }
+
+        return [.. dates];
+    }
+
     /// <summary>The planner as the app composes it, on a data file; it never requests public holidays.</summary>
     public static HolidayPlanner Planner(SqliteDatabase database, TimeProvider clock)
     {
@@ -85,11 +100,12 @@ internal sealed class PlanScenario
     private readonly PlanRules rules = new();
     private readonly List<PlanSettings> settings = [];
     private readonly List<PublicHolidayYear> years = [];
+    private readonly List<CarryOverNumber> carryOverNumbers = [];
     private HolidayPlan plan = HolidayPlan.Empty;
 
     public PlanScenario(params PlanSettings[] saved) => settings.AddRange(saved);
 
-    public PlanFacts Facts => new(new SettingsBook(settings), years, plan);
+    public PlanFacts Facts => new(new SettingsBook(settings), years, plan, carryOverNumbers);
 
     public PlanScenario Loaded(params PublicHolidayYear[] loaded)
     {
@@ -105,7 +121,21 @@ internal sealed class PlanScenario
 
     public PlanScenario Booked(DayPart part, params string[] dates)
     {
-        plan = plan.With(new PlanChange([.. dates.Select(date => new BookingChange(Plans.D(date), plan.BookingOn(Plans.D(date)), part))], []));
+        plan = plan.With(PlanChange.OfBookings([.. dates.Select(date => new BookingChange(Plans.D(date), plan.BookingOn(Plans.D(date)), part))]));
+        return this;
+    }
+
+    /// <summary>The employer's Brückentage on the dates, as the entry mode stores them.</summary>
+    public PlanScenario EmployerDays(DayPart part, params string[] dates)
+    {
+        plan = plan.With(PlanChange.OfEmployerDays([.. dates.Select(date => new EmployerDayChange(Plans.D(date), plan.EmployerDayOn(Plans.D(date)), part))]));
+        return this;
+    }
+
+    /// <summary>The carry-over the person typed for the year, in days.</summary>
+    public PlanScenario Typed(int year, decimal days)
+    {
+        carryOverNumbers.Add(new CarryOverNumber(year, Plans.Days(days)));
         return this;
     }
 
@@ -113,9 +143,20 @@ internal sealed class PlanScenario
 
     public YearLedger Counts(int year, string today) => rules.CountsOf(year, Plans.D(today), Facts);
 
-    public PlanChange Drag(string anchor, string to) => Apply(rules.Drag(Facts, Plans.D(anchor), Plans.D(to)));
+    public CarryOver CarryInto(int year) => rules.CarryInto(year, Facts);
 
-    public PlanChange Click(string date) => Apply(rules.Click(Facts, Plans.D(date)));
+    public IReadOnlyList<Suggestion> Suggestions(int year, string today) => rules.Suggestions(year, Plans.D(today), Facts);
+
+    public IReadOnlyList<CalendarEntry> CalendarEntries(int year) => rules.CalendarEntries(year, Facts);
+
+    public PlanChange Drag(string anchor, string to, PlanLayer layer = PlanLayer.Bookings) => Apply(rules.Drag(Facts, Plans.D(anchor), Plans.D(to), layer));
+
+    public PlanChange Click(string date, PlanLayer layer = PlanLayer.Bookings) => Apply(rules.Click(Facts, Plans.D(date), layer));
+
+    public PlanChange Book(Suggestion suggestion) => Apply(rules.Book(Facts, suggestion));
+
+    /// <summary>Writes the change's inverse, as the undo request does.</summary>
+    public void Undo(PlanChange change) => Apply(change.Inverse());
 
     /// <summary>The tick box: ticks the date's entry of the share — by default the only, or smaller, offered one.</summary>
     public PlanChange Tick(string date, bool ticked = true, DayPart? share = null)
@@ -125,11 +166,19 @@ internal sealed class PlanScenario
     }
 
     /// <summary>The bookings held from the first date to the last, as "date part" for each booked date.</summary>
-    public IReadOnlyList<string> BookingsBetween(string first, string last) =>
-        [.. plan.Bookings
-            .Where(booking => booking.Key >= Plans.D(first) && booking.Key <= Plans.D(last))
-            .OrderBy(booking => booking.Key)
-            .Select(booking => $"{booking.Key:yyyy-MM-dd} {booking.Value}")];
+    public IReadOnlyList<string> BookingsBetween(string first, string last) => Between(plan.Bookings, first, last);
+
+    /// <summary>The Brückentage held from the first date to the last, as "date part" for each.</summary>
+    public IReadOnlyList<string> EmployerDaysBetween(string first, string last) => Between(plan.EmployerDays, first, last);
+
+    /// <summary>The ticks held, as "date share" for each.</summary>
+    public IReadOnlyList<string> TicksHeld() => [.. plan.Ticks.OrderBy(tick => tick.Date).Select(tick => $"{tick.Date:yyyy-MM-dd} {tick.Share}")];
+
+    private static IReadOnlyList<string> Between(IReadOnlyDictionary<DateOnly, DayPart> parts, string first, string last) =>
+        [.. parts
+            .Where(part => part.Key >= Plans.D(first) && part.Key <= Plans.D(last))
+            .OrderBy(part => part.Key)
+            .Select(part => $"{part.Key:yyyy-MM-dd} {part.Value}")];
 
     private PlanChange Apply(PlanChange change)
     {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, refusalCodeOf } from '../bridge/client';
-import type { MonthLayout, RefusalCode, YearView } from '../bridge/contract';
+import type { RefusalCode, YearLayout, YearView } from '../bridge/contract';
 
 /** How often the year is asked for again while its public holidays are loading. */
 const LoadingRefresh = 2_000;
@@ -22,7 +22,7 @@ export interface Planner {
   readonly change: <T>(send: () => Promise<T>, yearOf: (answer: T) => YearView) => Promise<Changed<T>>;
   /** Asks for the year again, as after a saved «Mein Jahr» or a reload. */
   readonly refresh: () => void;
-  readonly showLayout: (layout: MonthLayout) => void;
+  readonly showLayout: (layout: YearLayout) => void;
 }
 
 /**
@@ -105,7 +105,7 @@ export function usePlanner(year: number | null, tick: number): Planner {
     return run;
   };
 
-  const showLayout = (layout: MonthLayout): void =>
+  const showLayout = (layout: YearLayout): void =>
     setPlanned((current) => (current.kind === 'answered' ? { kind: 'answered', view: { ...current.view, layout } } : current));
 
   return { planned, change, refresh: askYear, showLayout };

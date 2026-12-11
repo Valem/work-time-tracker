@@ -1,12 +1,16 @@
+import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ask, refusalCodeOf } from '../bridge/client';
-import type { EditView, MonthLayout, Part, PreviewView, RefusalCode, RestoreRequest, YearCounts, YearView } from '../bridge/contract';
+import type { EditView, Layer, Part, PreviewView, RefusalCode, RestoreRequest, SuggestionView, YearLayout } from '../bridge/contract';
 import { useWords, type Words } from '../locale/context';
+import { CalendarFile } from './CalendarFile';
+import { CountsBar } from './CountsBar';
 import { LoadLine } from './LoadLine';
 import { MyYear } from './MyYear';
 import { Pending } from './Notice';
+import { keyOf, Suggestions, type SuggestionKey } from './Suggestions';
 import { usePlanner, type Changed } from './usePlanner';
-import { YearGrid } from './YearGrid';
+import { markedByPreview, markedBySuggestion, YearGrid, type Marked } from './YearGrid';
 
 /** How long the message after a change stays, unless the pointer or the focus rests on it. */
 const ToastShown = 8_000;
@@ -18,8 +22,10 @@ interface Toast {
   readonly reverse: RestoreRequest | null;
 }
 
-function editText(edit: EditView, words: Words): string {
+/** The message after an edit sent in the given layer: the layer tells a removed booking from a removed Brückentag. */
+function editText(edit: EditView, words: Words, layer: Layer): string {
   const { planner } = words.language;
+  const { entry } = planner;
   const { formats } = words;
   const days = planner.days(formats.halfDaysAmount(edit.change), edit.change);
   const from = edit.from;
@@ -32,7 +38,9 @@ function editText(edit: EditView, words: Words): string {
     case 'booked':
       return planner.edits.booked(words.dates(from, to), days);
     case 'removed':
-      return planner.edits.removed(words.dates(from, to), days);
+      return layer === 'employerDays'
+        ? entry.edits.removed(words.dates(from, to), from.date === to.date)
+        : planner.edits.removed(words.dates(from, to), days);
     case 'bookedWhole':
       return planner.edits.bookedWhole(formats.date(from));
     case 'bookedHalf':
@@ -41,6 +49,12 @@ function editText(edit: EditView, words: Words): string {
       return planner.edits.ticked(edit.holiday ?? words.language.empty, formats.date(from));
     case 'unticked':
       return planner.edits.unticked(edit.holiday ?? words.language.empty, formats.date(from));
+    case 'set':
+      return entry.edits.set(words.dates(from, to));
+    case 'setWhole':
+      return entry.edits.setWhole(formats.date(from));
+    case 'setHalf':
+      return entry.edits.setHalf(formats.date(from));
     case 'nothing':
       return '';
   }
@@ -49,7 +63,11 @@ function editText(edit: EditView, words: Words): string {
 /**
  * The «Ferien» screen: the year with its counts always in view, the year switch, the layout, «Mein Jahr», the load state
  * of the public holidays, the year grid and its legend, and a message after each change with the way to undo the last.
- * Only the request that reverses the last change is kept; a saved «Mein Jahr», a reload or another year drops it.
+ * «Brückentage eintragen» turns every gesture on the grid to the Brückentage until «Fertig» or Escape ends it; meanwhile
+ * nothing is booked from «Vorschläge». A suggestion pointed at marks in the year what booking it would book, unless a
+ * drag is under way; one the host no longer offers is refused, and the year is asked for again.
+ * Only the request that reverses the last change is kept; a saved «Mein Jahr», a reload, another year, or the start or
+ * end of «Brückentage eintragen» drops it.
  */
 export function PlannerScreen({ tick }: { tick: number }) {
   const words = useWords();
@@ -60,9 +78,49 @@ export function PlannerScreen({ tick }: { tick: number }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [myYearOpen, setMyYearOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [entering, setEntering] = useState(false);
+  const [pointed, setPointed] = useState<SuggestionKey | null>(null);
   const drag = useRef(0);
   const previewsSent = useRef(0);
   const previewShown = useRef(0);
+  const entryStart = useRef<HTMLButtonElement>(null);
+  const entryDone = useRef<HTMLButtonElement>(null);
+  const entryShown = useRef(false);
+  const layerNow = useRef<Layer>('bookings');
+
+  useEffect(() => {
+    if (!entering) {
+      return undefined;
+    }
+
+    // On the window, so the grid's own Escape — dropping a drag under way — goes first and is not also taken as «Fertig».
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        setEntering(false);
+      }
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [entering]);
+
+  useEffect(() => {
+    if (entering === entryShown.current) {
+      return;
+    }
+
+    // The undo on offer is always of a change in the gestures' current layer, so a booking is never undone while the
+    // mode is on, nor a Brückentag after it.
+    entryShown.current = entering;
+    drag.current++;
+    setPreview(null);
+    setToast(null);
+    if (entering) {
+      entryDone.current?.focus();
+    } else {
+      entryStart.current?.focus();
+    }
+  }, [entering]);
 
   const { planned } = planner;
   if (planned.kind !== 'answered') {
@@ -70,6 +128,8 @@ export function PlannerScreen({ tick }: { tick: number }) {
   }
 
   const view = planned.view;
+  const layer: Layer = entering ? 'employerDays' : 'bookings';
+  layerNow.current = layer;
   const endDrag = (): void => {
     drag.current++;
     setPreview(null);
@@ -85,7 +145,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
 
   const refused = (code: RefusalCode): void => setToast({ text: language.refusals[code], refused: true, reverse: null });
 
-  const edited = (answer: Changed<EditView>): void => {
+  const edited = (answer: Changed<EditView>, sentIn: Layer): void => {
     if (answer === null) {
       return;
     }
@@ -93,19 +153,19 @@ export function PlannerScreen({ tick }: { tick: number }) {
     setRevision((value) => value + 1);
     if (typeof answer === 'string') {
       refused(answer);
-    } else if (answer.outcome !== 'nothing') {
-      setToast({ text: editText(answer, words), refused: false, reverse: answer.reverse });
+    } else if (answer.outcome !== 'nothing' && sentIn === layerNow.current) {
+      setToast({ text: editText(answer, words, sentIn), refused: false, reverse: answer.reverse });
     }
   };
 
-  const sendEdit = (send: () => Promise<EditView>): void => {
-    planner.change(send, (answer) => answer.year).then(edited);
+  const sendEdit = (send: () => Promise<EditView>, sentIn: Layer = 'bookings'): void => {
+    planner.change(send, (answer) => answer.year).then((answer) => edited(answer, sentIn));
   };
 
   const previewTo = (anchor: string, to: string): void => {
     const current = drag.current;
     const sent = ++previewsSent.current;
-    ask('planner.preview', { year: view.year, anchor, to }).then(
+    ask('planner.preview', { year: view.year, anchor, to, layer }).then(
       (answer) => {
         if (current === drag.current && sent > previewShown.current) {
           previewShown.current = sent;
@@ -132,6 +192,21 @@ export function PlannerScreen({ tick }: { tick: number }) {
     });
   };
 
+  const bookSuggestion = (suggestion: SuggestionView): void => {
+    endDrag();
+    const request = { year: view.year, from: suggestion.from.date, to: suggestion.to.date };
+    planner.change(() => ask('planner.suggestion.book', request), (answer) => answer.year).then((answer) => {
+      edited(answer, 'bookings');
+      if (answer === 'suggestionGone') {
+        planner.refresh();
+      }
+    });
+  };
+
+  const pointedSuggestion = pointed === null ? undefined : view.suggestions.find((suggestion) => keyOf(suggestion) === pointed);
+  const marked: Marked | null =
+    preview !== null ? markedByPreview(preview) : pointedSuggestion !== undefined ? markedBySuggestion(pointedSuggestion) : null;
+
   const tickHoliday = (date: string, share: Part, ticked: boolean): void =>
     sendEdit(() => ask('planner.tick', { year: view.year, date, share, ticked }));
 
@@ -141,7 +216,7 @@ export function PlannerScreen({ tick }: { tick: number }) {
     planner.refresh();
   };
 
-  const chooseLayout = (layout: MonthLayout): void => {
+  const chooseLayout = (layout: YearLayout): void => {
     ask('planner.layout.save', { layout }).then(
       (answer) => planner.showLayout(answer.layout),
       (failure: unknown) => refused(refusalCodeOf(failure)),
@@ -159,7 +234,18 @@ export function PlannerScreen({ tick }: { tick: number }) {
         onMyYear={() => setMyYearOpen((open) => !open)}
       />
       <div class="planner-body">
-        <LoadLine load={view.load} />
+        <div class="plan-head">
+          <LoadLine load={view.load} />
+          {entering ? (
+            <EntryBanner preview={preview} done={entryDone} onDone={() => setEntering(false)} />
+          ) : (
+            <button type="button" class="quiet entry-start" ref={entryStart} onClick={() => setEntering(true)}>
+              {language.planner.entry.start}
+            </button>
+          )}
+          <CalendarFile year={view.year} />
+        </div>
+        <Suggestions suggestions={view.suggestions} bookable={!entering} onPoint={setPointed} onBook={bookSuggestion} />
         {myYearOpen && (
           <MyYear
             year={view.year}
@@ -172,110 +258,23 @@ export function PlannerScreen({ tick }: { tick: number }) {
         )}
         <YearGrid
           view={view}
-          preview={preview}
+          layer={layer}
+          marked={marked}
           onPreview={previewTo}
           onDrag={(anchor, to) => {
             endDrag();
-            sendEdit(() => ask('planner.drag', { year: view.year, anchor, to }));
+            sendEdit(() => ask('planner.drag', { year: view.year, anchor, to, layer }), layer);
           }}
           onDragDropped={endDrag}
           onClick={(date) => {
             endDrag();
-            sendEdit(() => ask('planner.click', { year: view.year, date }));
+            sendEdit(() => ask('planner.click', { year: view.year, date, layer }), layer);
           }}
         />
         <Legend words={words} />
       </div>
       {toast !== null && <ToastMessage toast={toast} onUndo={undo} onGone={() => setToast(null)} />}
     </section>
-  );
-}
-
-interface CountsBarProps {
-  readonly view: YearView;
-  readonly preview: PreviewView | null;
-  readonly myYearOpen: boolean;
-  readonly onYear: (year: number | null) => void;
-  readonly onLayout: (layout: MonthLayout) => void;
-  readonly onMyYear: () => void;
-}
-
-/** The year switch, yearly, taken, planned and left with their meter, the live change while dragging, the layout and «Mein Jahr». */
-function CountsBar({ view, preview, myYearOpen, onYear, onLayout, onMyYear }: CountsBarProps) {
-  const words = useWords();
-  const { language, formats } = words;
-  const { planner } = language;
-  const counts: YearCounts = view.counts;
-  return (
-    <header class="counts-bar">
-      <div class="year-switch">
-        <button
-          type="button"
-          class="step"
-          disabled={view.previous === null}
-          title={view.previous === null ? undefined : planner.previousYear(formats.year(view.previous))}
-          aria-label={view.previous === null ? undefined : planner.previousYear(formats.year(view.previous))}
-          onClick={() => onYear(view.previous)}
-        >
-          {language.week.previous}
-        </button>
-        <h1 id="planner-year">{formats.year(view.year)}</h1>
-        <button
-          type="button"
-          class="step"
-          disabled={view.next === null}
-          title={view.next === null ? undefined : planner.nextYear(formats.year(view.next))}
-          aria-label={view.next === null ? undefined : planner.nextYear(formats.year(view.next))}
-          onClick={() => onYear(view.next)}
-        >
-          {language.week.next}
-        </button>
-      </div>
-      <dl class="counts">
-        <Figure label={planner.yearly} value={formats.halfDays(counts.yearly)} />
-        <Figure label={planner.taken} value={formats.halfDays(counts.taken)} />
-        <Figure label={planner.planned} value={formats.halfDays(counts.planned)} />
-        <Figure label={planner.left} value={formats.halfDays(counts.left)} strong negative={counts.left < 0} />
-      </dl>
-      <div
-        class="meter"
-        role="img"
-        aria-label={planner.meter(formats.halfDays(counts.taken), formats.halfDays(counts.planned), formats.halfDays(counts.yearly))}
-      >
-        <i class="taken" style={{ '--permille': String(counts.takenPermille) }} />
-        <i class="planned" style={{ '--permille': String(counts.plannedPermille) }} />
-      </div>
-      <p class="live" role="status">
-        {preview !== null &&
-          planner.live(
-            words.dates(preview.from, preview.to),
-            formats.signedHalfDays(preview.change),
-            formats.halfDays(preview.countsAfter.left),
-          )}
-      </p>
-      <div class="tools">
-        <div class="segmented" role="group" aria-label={planner.layout}>
-          <button type="button" aria-pressed={view.layout === 'columns'} onClick={() => onLayout('columns')}>
-            {planner.columns}
-          </button>
-          <button type="button" aria-pressed={view.layout === 'rows'} onClick={() => onLayout('rows')}>
-            {planner.rows}
-          </button>
-        </div>
-        <button type="button" class="quiet" aria-expanded={myYearOpen} onClick={onMyYear}>
-          {planner.myYear}
-        </button>
-      </div>
-    </header>
-  );
-}
-
-function Figure({ label, value, strong = false, negative = false }: { label: string; value: string; strong?: boolean; negative?: boolean }) {
-  return (
-    <div class="count" data-strong={strong || undefined} data-negative={negative || undefined}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }
 
@@ -286,11 +285,48 @@ function Legend({ words }: { words: Words }) {
       <li class="holiday">{legend.holiday}</li>
       <li class="half-holiday">{legend.halfHoliday}</li>
       <li class="public-holiday">{legend.publicHoliday}</li>
+      <li class="employer-day">{legend.employerDay}</li>
       <li class="offered">{legend.offered}</li>
       <li class="free-day">{legend.freeDay}</li>
       <li class="weekend">{legend.weekend}</li>
-      <li class="bridge">{legend.bridge}</li>
+      <li class="tip">{legend.tip}</li>
     </ul>
+  );
+}
+
+interface EntryBannerProps {
+  /** The latest preview of the drag under way, or null. */
+  readonly preview: PreviewView | null;
+  readonly done: RefObject<HTMLButtonElement>;
+  readonly onDone: () => void;
+}
+
+/** While «Brückentage eintragen» is on: what a click and a drag do, the Brückentage the drag under way changes, and «Fertig». */
+function EntryBanner({ preview, done, onDone }: EntryBannerProps) {
+  const words = useWords();
+  const { entry } = words.language.planner;
+  return (
+    <div class="entry-banner" role="region" aria-labelledby="entry-heading">
+      <strong id="entry-heading">{entry.heading}</strong>
+      <span id="entry-instruction" class="entry-instruction">
+        {entry.instruction}
+      </span>
+      <span class="entry-live" role="status">
+        {preview !== null &&
+          entry.live(words.dates(preview.from, preview.to), preview.employerDays.length, preview.mode === 'erase')}
+      </span>
+      <button
+        type="button"
+        class="primary entry-done"
+        ref={done}
+        title={entry.doneHint}
+        aria-describedby="entry-instruction"
+        aria-keyshortcuts="Escape"
+        onClick={onDone}
+      >
+        {entry.done}
+      </button>
+    </div>
   );
 }
 

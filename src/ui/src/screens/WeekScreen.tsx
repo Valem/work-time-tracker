@@ -393,15 +393,19 @@ function clockStyle(clock: Clock): JSX.CSSProperties {
 function markText(mark: DayMark, words: Words): string {
   const { marks } = words.language;
   switch (mark.kind) {
-    case 'holiday':
-      return marks.holiday;
-    case 'halfHoliday':
-      return marks.halfHoliday;
+    case 'booked':
+      return marks.booked;
+    case 'halfBooked':
+      return marks.halfBooked;
     case 'publicHoliday':
       return marks.publicHoliday(mark.names);
     case 'halfPublicHoliday':
       return marks.halfPublicHoliday(mark.names);
-    case 'freeDay':
-      return marks.freeDay;
+    case 'employerDay':
+      return marks.employerDay;
+    case 'halfEmployerDay':
+      return marks.halfEmployerDay;
+    case 'freeWeekday':
+      return marks.freeWeekday;
   }
 }

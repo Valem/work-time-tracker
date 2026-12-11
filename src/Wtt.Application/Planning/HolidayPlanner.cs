@@ -10,17 +10,24 @@ public interface IHolidayPlanner
 {
     Task<YearPlan> GetYearAsync(int year);
 
-    Task<DragPreview> PreviewAsync(int year, DateOnly anchor, DateOnly to);
+    Task<DragPreview> PreviewAsync(int year, DateOnly anchor, DateOnly to, PlanLayer layer);
 
-    Task<PlanEdit> DragAsync(int year, DateOnly anchor, DateOnly to);
+    Task<PlanEdit> DragAsync(int year, DateOnly anchor, DateOnly to, PlanLayer layer);
 
-    Task<PlanEdit> ClickAsync(int year, DateOnly date);
+    Task<PlanEdit> ClickAsync(int year, DateOnly date, PlanLayer layer);
 
     /// <summary>Ticks or unticks the date's offered public-holiday entry of the share — «Mein Jahr»'s tick box.</summary>
     Task<PlanEdit> TickAsync(int year, DateOnly date, DayPart share, bool ticked);
 
     /// <summary>Writes the reversing request of the last edit exactly as it came back.</summary>
     Task<YearPlan> RestoreAsync(int year, PlanChange reverse);
+
+    /// <summary>Books the year's suggestion running exactly from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    /// <exception cref="PlanRefusedException">No suggestion of the year runs so any more: <see cref="PlanRefusal.SuggestionGone"/>.</exception>
+    Task<PlanEdit> BookSuggestionAsync(int year, DateOnly from, DateOnly to);
+
+    /// <summary>The year's calendar entries and their iCalendar text; the host writes it.</summary>
+    Task<CalendarFile> CalendarAsync(int year, CalendarTexts texts);
 
     Task<SettingsView> GetSettingsAsync(int year);
 
@@ -50,38 +57,40 @@ public sealed class HolidayPlanner(
         return await YearAsync(view, await YearFactsAsync(year));
     }
 
-    public async Task<DragPreview> PreviewAsync(int year, DateOnly anchor, DateOnly to)
+    public async Task<DragPreview> PreviewAsync(int year, DateOnly anchor, DateOnly to, PlanLayer layer)
     {
         var view = await ViewOfAsync(year);
         RequireInYear(year, anchor, to);
         var facts = await YearFactsAsync(year);
-        var change = rules.Drag(facts, anchor, to);
+        var change = rules.Drag(facts, anchor, to, layer);
         var after = facts.With(change);
         return new DragPreview(
-            rules.ModeOf(facts, anchor),
-            change.Bookings.Select(booking => new PreviewDay(booking.Date, booking.After)).ToList(),
+            rules.ModeOf(facts, anchor, layer),
+            [.. change.Bookings.Select(booking => new PreviewDay(booking.Date, booking.After))],
+            [.. change.EmployerDays.Select(employerDay => new PreviewEmployerDay(employerDay.Date, employerDay.After))],
             rules.CountsOf(year, view.Today, after),
             Used(year, view.Today, after) - Used(year, view.Today, facts));
     }
 
-    public async Task<PlanEdit> DragAsync(int year, DateOnly anchor, DateOnly to)
+    public async Task<PlanEdit> DragAsync(int year, DateOnly anchor, DateOnly to, PlanLayer layer)
     {
         var view = await ViewOfAsync(year);
         RequireInYear(year, anchor, to);
         var facts = await YearFactsAsync(year);
-        var change = rules.Drag(facts, anchor, to);
+        var change = rules.Drag(facts, anchor, to, layer);
         var kind = change.IsEmpty ? EditKind.Nothing
-            : rules.ModeOf(facts, anchor) == DragMode.Erase ? EditKind.Removed
+            : rules.ModeOf(facts, anchor, layer) == DragMode.Erase ? EditKind.Removed
+            : layer == PlanLayer.EmployerDays ? EditKind.Set
             : EditKind.Booked;
         return await EditAsync(view, facts, change, kind);
     }
 
-    public async Task<PlanEdit> ClickAsync(int year, DateOnly date)
+    public async Task<PlanEdit> ClickAsync(int year, DateOnly date, PlanLayer layer)
     {
         var view = await ViewOfAsync(year);
         RequireInYear(year, date);
         var facts = await YearFactsAsync(year);
-        var change = rules.Click(facts, date);
+        var change = rules.Click(facts, date, layer);
         return await EditAsync(view, facts, change, KindOf(change));
     }
 
@@ -101,13 +110,20 @@ public sealed class HolidayPlanner(
         var view = await ViewOfAsync(year);
         var bookingDates = reverse.Bookings.Select(booking => booking.Date).ToList();
         var ticks = reverse.Ticks.Select(change => change.Tick).ToList();
-        if (bookingDates.Count > MaxRestoredDays || ticks.Count > MaxRestoredDays
-            || bookingDates.Distinct().Count() != bookingDates.Count || ticks.Distinct().Count() != ticks.Count)
+        var employerDates = reverse.EmployerDays.Select(employerDay => employerDay.Date).ToList();
+        if (!AtMostOnceEach(bookingDates) || !AtMostOnceEach(ticks) || !AtMostOnceEach(employerDates))
         {
-            throw new PlanRefusedException(PlanRefusal.ValueOutOfRange, $"A restore holds each booking and tick at most once and at most {MaxRestoredDays} days.");
+            throw new PlanRefusedException(
+                PlanRefusal.ValueOutOfRange,
+                $"A restore holds each booking, tick and Brückentag at most once and at most {MaxRestoredDays} days of each.");
         }
 
-        RequireInYear(year, bookingDates.Concat(ticks.Select(tick => tick.Date)).ToArray());
+        if (reverse.EmployerDays.Any(employerDay => employerDay.After is not null && !employerDay.Date.IsMondayToFriday()))
+        {
+            throw new PlanRefusedException(PlanRefusal.ValueOutOfRange, "A Brückentag lies on Monday to Friday only.");
+        }
+
+        RequireInYear(year, [.. bookingDates, .. ticks.Select(tick => tick.Date), .. employerDates]);
         var facts = await YearFactsAsync(year);
         foreach (var tick in ticks)
         {
@@ -118,14 +134,30 @@ public sealed class HolidayPlanner(
         return await YearAsync(view, facts.With(reverse));
     }
 
+    public async Task<PlanEdit> BookSuggestionAsync(int year, DateOnly from, DateOnly to)
+    {
+        var view = await ViewOfAsync(year);
+        RequireInYear(year, from, to);
+        var facts = await YearFactsAsync(year);
+        var suggestion = rules.Suggestions(year, view.Today, facts).FirstOrDefault(candidate => candidate.From == from && candidate.To == to)
+            ?? throw new PlanRefusedException(PlanRefusal.SuggestionGone, $"{from:yyyy-MM-dd} to {to:yyyy-MM-dd} is not among the suggestions of {year} any more.");
+        return await EditAsync(view, facts, rules.Book(facts, suggestion), EditKind.Booked);
+    }
+
+    public async Task<CalendarFile> CalendarAsync(int year, CalendarTexts texts)
+    {
+        await ViewOfAsync(year);
+        var entries = rules.CalendarEntries(year, await YearFactsAsync(year));
+        return new CalendarFile(year, entries, HolidayCalendar.Text(year, entries, texts, clock.GetUtcNow()));
+    }
+
     public async Task<SettingsView> GetSettingsAsync(int year)
     {
         await ViewOfAsync(year);
         var facts = await YearFactsAsync(year);
         var settings = facts.Settings.InForceOn(PlanSettings.StartOf(year));
         var offered = DatesOf(year)
-            .Select(date => rules.StatusOn(date, facts).Holiday)
-            .SelectMany(holiday => holiday?.Entries ?? Enumerable.Empty<HolidayOnDay>())
+            .SelectMany(date => rules.StatusOn(date, facts).Off.PublicHolidays)
             .Where(onDay => onDay.Entry.Offered)
             .Select(onDay => new OfferedHoliday(onDay.Entry, onDay.Ticked))
             .ToList();
@@ -136,6 +168,7 @@ public sealed class HolidayPlanner(
             settings.YearlyDays,
             settings.PrefilledYearlyDays,
             settings.Canton,
+            CarryOverOf(year, facts),
             offered,
             await LoadStateAsync(year, facts),
             loads.Source);
@@ -147,8 +180,8 @@ public sealed class HolidayPlanner(
         RequireTakeable(input);
         var saved = new PlanSettings(PlanSettings.StartOf(year), input.Pensum, input.MondayToFriday, input.YearlyDays, input.Canton);
         var inputs = await plans.ReadAsync(saved.ValidFrom, DateOnly.MaxValue);
-        var facts = new PlanFacts(new SettingsBook(inputs.Settings), [], new HolidayPlan(inputs.Bookings, inputs.Ticks));
-        await plans.SaveSettingsAsync(saved, rules.TicksClearedBy(facts, saved));
+        var facts = new PlanFacts(new SettingsBook(inputs.Settings), [], inputs.Plan, inputs.CarryOverNumbers);
+        await plans.SaveSettingsAsync(saved, rules.TicksClearedBy(facts, saved), new CarryOverInput(year, input.CarryOver));
         return await GetSettingsAsync(year);
     }
 
@@ -160,7 +193,7 @@ public sealed class HolidayPlanner(
             ?? throw new PlanRefusedException(PlanRefusal.NoCanton, "No canton is chosen: there are no public holidays to load.");
         var state = await loads.ReloadAsync(canton, year);
         return state.Status == LoadStatus.OutOfRange
-            ? throw new PlanRefusedException(PlanRefusal.YearOutOfRange, $"Public holidays are loaded for last, this and next year only, not for {year}.")
+            ? throw new PlanRefusedException(PlanRefusal.YearOutOfRange, $"Public holidays are loaded from last year to the year after next only, not for {year}.")
             : state;
     }
 
@@ -176,14 +209,30 @@ public sealed class HolidayPlanner(
         return statuses;
     }
 
+    /// <summary>
+    /// What the year's answers are derived from: the settings, every plan input from the first year holding a booking or a
+    /// typed carry-over number on, and the public-holiday years stored for them.
+    /// </summary>
+    public async Task<PlanFacts> YearFactsAsync(int year)
+    {
+        var start = PlanSettings.StartOf(year);
+        var from = await plans.FirstEntryYearAsync() is { } first && first < year ? PlanSettings.StartOf(first) : start;
+        return await FactsAsync(from, new DateOnly(year, 12, 31));
+    }
+
     private static EditKind KindOf(PlanChange change) => change switch
     {
         { Ticks: [var tick] } => tick.After ? EditKind.Ticked : EditKind.Unticked,
         { Bookings: [{ After: DayPart.Whole }] } => EditKind.BookedWhole,
         { Bookings: [{ After: DayPart.Half }] } => EditKind.BookedHalf,
         { Bookings: [{ After: null }] } => EditKind.Removed,
+        { EmployerDays: [{ After: DayPart.Whole }] } => EditKind.SetWhole,
+        { EmployerDays: [{ After: DayPart.Half }] } => EditKind.SetHalf,
+        { EmployerDays: [{ After: null }] } => EditKind.Removed,
         _ => EditKind.Nothing,
     };
+
+    private static bool AtMostOnceEach<T>(IReadOnlyCollection<T> items) => items.Count <= MaxRestoredDays && items.Distinct().Count() == items.Count;
 
     private static void RequireInYear(int year, params DateOnly[] dates)
     {
@@ -212,6 +261,13 @@ public sealed class HolidayPlanner(
         {
             throw new PlanRefusedException(PlanRefusal.ValueOutOfRange, "Each weekday Monday to Friday is working or free.");
         }
+
+        if (input.CarryOver is { } carryOver && (carryOver > CarryOverNumber.Max || carryOver < HalfDays.Zero - CarryOverNumber.Max))
+        {
+            throw new PlanRefusedException(
+                PlanRefusal.ValueOutOfRange,
+                $"A typed carry-over lies between -{CarryOverNumber.MaxDays} and {CarryOverNumber.MaxDays} days.");
+        }
     }
 
     private static void RequireOffered(PlanFacts facts, HolidayTick tick)
@@ -230,6 +286,14 @@ public sealed class HolidayPlanner(
         return Enumerable.Range(0, start.AddYears(1).DayNumber - start.DayNumber).Select(start.AddDays);
     }
 
+    /// <summary>The number typed for the year, and the proposal that applies where none is: the carry-over with that number left out.</summary>
+    private CarryOverSetting CarryOverOf(int year, PlanFacts facts)
+    {
+        var untyped = new PlanFacts(facts.Settings, facts.PublicHolidays, facts.Plan, [.. facts.CarryOverNumbers.Where(number => number.Year != year)]);
+        var proposal = rules.CarryInto(year, untyped);
+        return new CarryOverSetting(facts.TypedCarryOverInto(year), proposal.Amount, proposal.Provisional);
+    }
+
     private async Task<PlanEdit> EditAsync(PlannerView view, PlanFacts before, PlanChange change, EditKind kind)
     {
         if (!change.IsEmpty)
@@ -238,7 +302,11 @@ public sealed class HolidayPlanner(
         }
 
         var after = before.With(change);
-        var dates = change.Bookings.Select(booking => booking.Date).Concat(change.Ticks.Select(tick => tick.Date)).Order().ToList();
+        var dates = change.Bookings.Select(booking => booking.Date)
+            .Concat(change.Ticks.Select(tick => tick.Date))
+            .Concat(change.EmployerDays.Select(employerDay => employerDay.Date))
+            .Order()
+            .ToList();
         return new PlanEdit(
             kind,
             dates.Count > 0 ? dates[0] : null,
@@ -262,7 +330,12 @@ public sealed class HolidayPlanner(
             var days = new List<DayPlan>();
             for (var date = new DateOnly(view.Year, month, 1); date.Month == month; date = date.AddDays(1))
             {
-                days.Add(new DayPlan(rules.StatusOn(date, facts), Past: date < view.Today, Today: date == view.Today, OnClick: KindOf(rules.Click(facts, date))));
+                days.Add(new DayPlan(
+                    rules.StatusOn(date, facts),
+                    Past: date < view.Today,
+                    Today: date == view.Today,
+                    OnClick: KindOf(rules.Click(facts, date, PlanLayer.Bookings)),
+                    OnEmployerClick: KindOf(rules.Click(facts, date, PlanLayer.EmployerDays))));
             }
 
             months.Add(new MonthPlan(month, days));
@@ -275,29 +348,39 @@ public sealed class HolidayPlanner(
             view.Today,
             await plans.LayoutAsync(),
             rules.CountsOf(view.Year, view.Today, facts),
+            rules.CarryInto(view.Year, facts),
             await LoadStateAsync(view.Year, facts),
-            months);
+            months,
+            rules.Suggestions(view.Year, view.Today, facts));
     }
 
-    private async Task<LoadState> LoadStateAsync(int year, PlanFacts facts) =>
-        facts.Settings.InForceOn(PlanSettings.StartOf(year)).Canton is { } canton
-            ? await loads.StateOfAsync(canton, year)
-            : LoadState.NoCanton;
+    /// <summary>
+    /// The state of the year's public holidays — loading, too, while the year before's are, since its carry-over proposal
+    /// reads them: whoever shows the year asks again until both have settled.
+    /// </summary>
+    private async Task<LoadState> LoadStateAsync(int year, PlanFacts facts)
+    {
+        var state = CantonOn(year, facts) is { } canton ? await loads.StateOfAsync(canton, year) : LoadState.NoCanton;
+        if (state.Status != LoadStatus.Loading
+            && CantonOn(year - 1, facts) is { } cantonBefore
+            && (await loads.StateOfAsync(cantonBefore, year - 1)).Status == LoadStatus.Loading)
+        {
+            return LoadState.Loading;
+        }
+
+        return state;
+    }
+
+    private static Canton? CantonOn(int year, PlanFacts facts) => facts.Settings.InForceOn(PlanSettings.StartOf(year)).Canton;
 
     /// <summary>Today and the years the switch reaches; refuses a year outside them.</summary>
     private async Task<PlannerView> ViewOfAsync(int year)
     {
-        var today = clock.GetLocalNow().LocalDate();
-        var oldest = await journal.EarliestAsync();
-        var range = YearSwitch.For(today, oldest?.LocalDate());
-        return range.Reaches(year)
-            ? new PlannerView(year, today, range)
-            : throw new PlanRefusedException(PlanRefusal.YearOutOfRange, $"The planner shows {range.First} to {range.Last}, not {year}.");
+        var (today, range) = await new PlannerReach(journal, clock).ReachingAsync(year);
+        return new PlannerView(year, today, range);
     }
 
-    private Task<PlanFacts> YearFactsAsync(int year) => FactsAsync(PlanSettings.StartOf(year), new DateOnly(year, 12, 31));
-
-    /// <summary>The facts of the dates and of their neighbours, which bridge days look at.</summary>
+    /// <summary>The facts of the dates and of their neighbours, which the Tipp looks at.</summary>
     private async Task<PlanFacts> FactsAsync(DateOnly from, DateOnly to)
     {
         var first = from.AddDays(-1);
@@ -313,7 +396,7 @@ public sealed class HolidayPlanner(
             }
         }
 
-        return new PlanFacts(settings, years, new HolidayPlan(inputs.Bookings, inputs.Ticks));
+        return new PlanFacts(settings, years, inputs.Plan, inputs.CarryOverNumbers);
     }
 
     private sealed record PlannerView(int Year, DateOnly Today, YearSwitch Switch);

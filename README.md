@@ -2,7 +2,8 @@
 
 Works out your working time from when you use your Windows 11 laptop: each day's start, end, lunch break
 and total, and each week's total, ready for your timesheet. A year planner books your holidays around your
-canton's public holidays.
+canton's public holidays and your employer's bridge days, suggests where a few holiday days give the longest time
+off, and saves the booked year as a calendar file for Outlook.
 
 There is nothing to start or stop. A small background program, started at sign-in, notes each lock and unlock,
 and the app works out the days from that. The screens are in German; the labels quoted below are the ones you
@@ -79,10 +80,11 @@ with «+ Stufe» and «Entfernen». This is the only setup the time tracking nee
 
 ## The year planner
 
-![Year planner 2026: twelve months side by side with booked holidays, public holidays, a half day on 24 December, a bridge day in May, and the counts of holiday days at the top](docs/images/year-planner.png)
+![Year planner 2026: twelve months side by side with booked holidays, public holidays, a half day on 24 December, a «Tipp» in May, and the counts of holiday days at the top](docs/images/year-planner.png)
 
 «Ferien» shows the whole year on one screen, months as columns or as rows («Monate als Spalten», «Monate als
-Zeilen»); the app remembers your choice.
+Zeilen»); the app remembers your choice. In rows, each month starts under its weekday, so the weekends line up below
+a row of weekday names. Every Monday shows its calendar week («KW»), in both layouts.
 
 - **Drag to book.** Drag across the days you want off: every working day in that stretch is booked, while
   weekends, public holidays and free weekdays stay as they are. A drag that starts on a booked day removes the bookings instead.
@@ -92,12 +94,31 @@ Zeilen»); the app remembers your choice.
 - **The counts are always in view:** your holiday days for the year («Ferientage»), the days taken before today
   («Bezogen»), the days planned from today on («Geplant») and what is left («Übrig»). They change live while
   you drag. Left can go below zero.
+- **Days left from last year** show as «Übertrag» beside the year's holiday days and add to what is left. The app
+  proposes last year's remaining days, never fewer than 0; type another number in «Mein Jahr», or empty the field
+  to return to the proposal. Without a carry-over the figure is not shown; it reads «vorläufig» while last year's
+  public holidays are not loaded yet.
 - **Your canton's public holidays** appear by themselves, with their names in the days, and cannot be booked. Optional and regional ones, such as Berchtoldstag or Sechseläuten in Zürich, count only once you
   have ticked them in «Mein Jahr». Where a public holiday is a half day, the other half can be booked.
-- **Bridge days are marked:** a single working day between two days off, at least one of them a public
-  holiday, so one holiday day joins them up.
-- Past days are dimmed and today is outlined. The arrows next to the year switch to earlier years and to next year.
-- The public holidays are loaded for last, this and next year. The line below the counts says when they were
+- **Your employer's bridge days** («Brückentage»): «Brückentage eintragen» switches the year to entering them. A
+  click on a weekday sets a «Brückentag», a second click «½ Brückentag», a third clears it; a drag sets or removes
+  several, «Rückgängig» takes back a change, and «Fertig» (or Esc) returns to booking holidays. A Brückentag is a
+  day off that costs no holiday day and cannot be booked; the working half of a half one can.
+- **«Tipp»** marks a single working day between two days off, at least one of them a public holiday or a
+  Brückentag, so one holiday day joins them up («Tipp: 1 Ferientag verbindet freie Tage»).
+- **Suggestions** («Vorschläge») above the year list the stretches from today to 31 December where a few holiday
+  days give the most days off in a row, best first, each with its days off and what it costs («10 Tage frei für
+  4 Ferientage»). Pointing at one, or reaching it with Tab, marks its days in the year; a click or Enter books it,
+  and «Rückgängig» takes it back.
+- **Calendar file** («Kalenderdatei») saves the year's booked holidays through Windows' save dialog as one file,
+  such as «Ferien 2027.ics». Imported into Outlook it opens as a calendar of its own, «Ferien 2027», with each
+  holiday as an all-day entry («Ferien», or «Ferien ½ Tag»), shown as out of office and without a reminder. The
+  file is a copy: when your holidays change, delete that calendar in Outlook and import a new file.
+- Past days are dimmed and today is outlined; a half day shows «½». The arrows next to the year switch back to
+  last year — or to the year of your oldest recorded use, if earlier — and ahead to the year after next. Every mark
+  stays apart in Windows' contrast themes too.
+- The public holidays are loaded from last year to the year after next, as the year switch reaches; an earlier year
+  shows them only where they were loaded while it was in reach. The line below the counts says when they were
   loaded («Feiertage geladen am …»), or that they are not loaded yet and why; the planner still works, and the
   counts follow once they arrive. If the source has corrected its data, «Feiertage neu laden» in «Mein Jahr»
   loads them again.
@@ -115,6 +136,8 @@ Zeilen»); the app remembers your choice.
   nearest half day (16 at 80 %).
 - **Canton** — whose public holidays count.
 - **Optional and regional public holidays** — tick the ones your employer grants.
+- **Carry-over** («Übertrag aus dem Vorjahr») — the days left from last year, as the app proposes them; type
+  another number, or empty the field to return to the proposal.
 
 Your settings apply to the whole year from 1 January, and carry into the following years until you save other
 settings for one of them; earlier years keep theirs. The ticks start empty in each new year, and choosing another canton clears them.
@@ -124,7 +147,7 @@ again. The source of the public holidays and its licence are named at the bottom
 ## Holidays in the week
 
 The week view marks each day as it counts, next to its times: «Ferien», «½ Ferien», «Feiertag» or «½ Feiertag»
-with the holiday's name, and «frei» for a free weekday. The marks never change a day's times or totals. A booking
+with the holiday's name, «Brückentag» or «½ Brückentag», and «frei» for a free weekday. The marks never change a day's times or totals. A booking
 on a day that is already off gets no mark, and a week of a year whose public holidays are not loaded shows only
 your bookings and free days.
 
@@ -135,6 +158,8 @@ your bookings and free days.
 - The app sends nothing about you. Its only request fetches your canton's public holidays for a year from
   [OpenHolidays](https://www.openholidaysapi.org). The Microsoft Edge WebView2 runtime that draws its screens
   makes its own update, time and configuration checks to Microsoft.
+- «Kalenderdatei» writes your booked holidays, and nothing else, only to the file you choose in Windows' save
+  dialog; saving it opens no connection.
 - No account, no telemetry, no update code: updates come through winget.
 
 ## Install

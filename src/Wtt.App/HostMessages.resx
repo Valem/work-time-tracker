@@ -24,4 +24,20 @@
   <data name="PageCrashed" xml:space="preserve">
     <value>Die Anzeige wurde unerwartet beendet. Bitte Work Time Tracker neu starten.</value>
   </data>
+  <data name="CalendarName" xml:space="preserve">
+    <value>Ferien {0}</value>
+    <comment>The calendar file's calendar name; {0} is the year.</comment>
+  </data>
+  <data name="CalendarWholeDay" xml:space="preserve">
+    <value>Ferien</value>
+    <comment>The title of a calendar entry of whole holiday days.</comment>
+  </data>
+  <data name="CalendarHalfDay" xml:space="preserve">
+    <value>Ferien ½ Tag</value>
+    <comment>The title of a calendar entry of a half holiday day.</comment>
+  </data>
+  <data name="CalendarFileType" xml:space="preserve">
+    <value>Kalenderdatei (*.ics)</value>
+    <comment>The save dialog's file type for the calendar file.</comment>
+  </data>
 </root>

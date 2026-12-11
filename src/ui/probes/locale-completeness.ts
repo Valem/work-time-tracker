@@ -34,3 +34,15 @@ export const lacksMinimumText: Language = { ...german, week: weekWithoutMinimum 
 const { eveningUse: _eveningUse, ...segmentsWithoutOne } = german.segments;
 // @ts-expect-error A language lacking the name of one kind on a timeline is no language.
 export const lacksSegmentName: Language = { ...german, segments: segmentsWithoutOne };
+
+const { carriedOver: _carriedOver, ...plannerWithoutCarriedOver } = german.planner;
+// @ts-expect-error A language lacking «Übertrag» in the counts is no language.
+export const lacksCarriedOverText: Language = { ...german, planner: plannerWithoutCarriedOver };
+
+const { employerDay: _employerDay, ...marksWithoutBrueckentag } = german.marks;
+// @ts-expect-error A language lacking «Brückentag» for the employer's day off is no language.
+export const lacksBrueckentagText: Language = { ...german, marks: marksWithoutBrueckentag };
+
+const { entry: _entry, ...plannerWithoutEntry } = german.planner;
+// @ts-expect-error A language lacking the texts of «Brückentage eintragen» is no language.
+export const lacksEntryTexts: Language = { ...german, planner: plannerWithoutEntry };

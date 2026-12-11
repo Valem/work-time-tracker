@@ -80,6 +80,16 @@ internal static class Migrations
         );
         CREATE INDEX ix_public_holidays_year ON public_holidays (canton, year);
         """,
+        """
+        CREATE TABLE plan_employer_days (
+            date TEXT PRIMARY KEY,
+            part TEXT NOT NULL
+        );
+        CREATE TABLE plan_carry_overs (
+            year      INTEGER PRIMARY KEY,
+            half_days INTEGER NOT NULL
+        );
+        """,
     ];
 
     public static int Latest => Steps.Length;

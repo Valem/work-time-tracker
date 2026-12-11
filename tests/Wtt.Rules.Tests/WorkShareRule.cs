@@ -46,8 +46,8 @@ public sealed class WorkShareRule
             var karfreitag = plan.Status("2027-03-26");
             Assert.Equal(
                 (DayKind.PublicHoliday, WorkShare.None, WorkShare.Whole, "Karfreitag"),
-                (karfreitag.Kind, karfreitag.Share, karfreitag.PublicHolidayShare, karfreitag.CountingHolidays.Single().NameIn("DE")));
-            Assert.Equal((DayKind.FreeDay, WorkShare.None), (plan.Status("2027-04-02").Kind, plan.Status("2027-04-02").PublicHolidayShare));
+                (karfreitag.Kind, karfreitag.Share, karfreitag.PublicHolidayShare, karfreitag.CountingPublicHolidays.Single().NameIn("DE")));
+            Assert.Equal((DayKind.FreeWeekday, WorkShare.None), (plan.Status("2027-04-02").Kind, plan.Status("2027-04-02").PublicHolidayShare));
         });
 
         rule.Check("a weekend with a public holiday that counts is that public holiday, its share none and nothing to book", () =>
@@ -55,7 +55,7 @@ public sealed class WorkShareRule
             var tagDerArbeit = plan.Status("2027-05-01");
             Assert.Equal(
                 (DayKind.PublicHoliday, WorkShare.None, WorkShare.Whole, "Tag der Arbeit", false),
-                (tagDerArbeit.Kind, tagDerArbeit.Share, tagDerArbeit.PublicHolidayShare, tagDerArbeit.CountingHolidays.Single().NameIn("DE"), tagDerArbeit.Bookable));
+                (tagDerArbeit.Kind, tagDerArbeit.Share, tagDerArbeit.PublicHolidayShare, tagDerArbeit.CountingPublicHolidays.Single().NameIn("DE"), tagDerArbeit.Bookable));
             Assert.Equal((DayKind.Weekend, WorkShare.None), (plan.Status("2027-05-02").Kind, plan.Status("2027-05-02").Share));
         });
 
@@ -96,6 +96,45 @@ public sealed class WorkShareRule
             Assert.Equal((DayKind.Workday, WorkShare.None), (plan.Status("2027-04-20").Kind, plan.Status("2027-04-20").PublicHolidayShare));
         });
 
+        rule.Check("a Brückentag takes its share too: whole on Friday 07.05 leaves none, half on Friday 24.12 leaves half", () =>
+        {
+            var brueckentage = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(Zurich2027)
+                .EmployerDays(DayPart.Whole, "2027-05-07")
+                .EmployerDays(DayPart.Half, "2027-12-24");
+            Assert.Equal([WorkShare.None, WorkShare.Half], new[] { "2027-05-07", "2027-12-24" }.Select(date => brueckentage.Status(date).Share));
+        });
+
+        rule.Check("a half public holiday and a half Brückentag add up to a whole: Sechseläuten ticked with a half Brückentag leaves Monday 19.04 none", () =>
+        {
+            var halves = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(Zurich2027).EmployerDays(DayPart.Half, "2027-04-19");
+            Assert.Equal(WorkShare.Half, halves.Status("2027-04-19").Share);
+            halves.Tick("2027-04-19");
+            Assert.Equal(WorkShare.None, halves.Status("2027-04-19").Share);
+        });
+
+        rule.Check("never below none: a half Brückentag on Ostermontag, and on a half Monday with Knabenschiessen ticked, leave none", () =>
+        {
+            var easter = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(Zurich2027).EmployerDays(DayPart.Half, "2027-03-29");
+            Assert.Equal(WorkShare.None, easter.Status("2027-03-29").Share);
+            var halfMonday = new PlanScenario(Settings(2027, half: "Mon", canton: Canton.ZH)).Loaded(Zurich2027).EmployerDays(DayPart.Half, "2027-09-13");
+            halfMonday.Tick("2027-09-13");
+            Assert.Equal(WorkShare.None, halfMonday.Status("2027-09-13").Share);
+        });
+
+        rule.Check("where a half Brückentag takes the other half, each shows as its own half; a half public holiday beside a whole Brückentag shows whole", () =>
+        {
+            var halves = new PlanScenario(Settings(2027, canton: Canton.ZH)).Loaded(Zurich2027)
+                .EmployerDays(DayPart.Half, "2027-04-19")
+                .EmployerDays(DayPart.Whole, "2027-09-13");
+            halves.Tick("2027-04-19");
+            halves.Tick("2027-09-13");
+            Assert.Equal(
+                [(WorkShare.None, WorkShare.Half, WorkShare.Half), (WorkShare.None, WorkShare.Whole, WorkShare.Whole)],
+                new[] { "2027-04-19", "2027-09-13" }
+                    .Select(halves.Status)
+                    .Select(status => (status.Share, status.PublicHolidayShare, status.EmployerDayShare)));
+        });
+
         rule.Check("the settings in force on the date give the weekday's share", () =>
         {
             var changed = new PlanScenario(Settings(2027, free: "Fri"), Settings(2028));
@@ -109,6 +148,7 @@ public sealed class WorkShareRule
                 [true, true, true, true, false, false, false],
                 StatusesOf(plan, "2027-03-15", "2027-03-21").Select(status => status.Bookable));
             Assert.False(plan.Status("2027-03-29").Bookable);
+            Assert.False(new PlanScenario(Settings(2027)).EmployerDays(DayPart.Whole, "2027-03-25").Status("2027-03-25").Bookable);
             plan.Drag("2027-03-25", "2027-03-30");
             Assert.Equal(["2027-03-25 Whole", "2027-03-30 Whole"], plan.BookingsBetween("2027-03-25", "2027-03-30"));
         });

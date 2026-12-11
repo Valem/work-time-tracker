@@ -12,8 +12,8 @@ public interface IPublicHolidayLoads
     Task<LoadState> StateOfAsync(Canton canton, int year);
 
     /// <summary>
-    /// Loads in the background unless the year is stored, loading, outside last, this and next year, or failed in this run
-    /// less than <see cref="PublicHolidayLoads.RetryAfter"/> ago.
+    /// Loads in the background unless the year is stored, loading, outside last year to the year after next, or failed in
+    /// this run less than <see cref="PublicHolidayLoads.RetryAfter"/> ago.
     /// </summary>
     void Need(Canton canton, int year);
 
@@ -22,8 +22,9 @@ public interface IPublicHolidayLoads
 }
 
 /// <summary>
-/// The public-holiday loads of one running program. Requests go only for last, this and next year; a failure is
-/// remembered for this run only, so the next start may try again at once.
+/// The public-holiday loads of one running program. Requests go only for last year to the year after next — the years
+/// the planner's switch reaches ahead (<see cref="YearSwitch.YearsAhead"/>); a failure is remembered for this run only,
+/// so the next start may try again at once.
 /// </summary>
 public sealed class PublicHolidayLoads(PublicHolidayLoader loader, IPublicHolidayStore store, IErrorLog errors, TimeProvider clock, CancellationToken stopping)
     : IPublicHolidayLoads
@@ -163,7 +164,7 @@ public sealed class PublicHolidayLoads(PublicHolidayLoader loader, IPublicHolida
 
     private bool IsRequestable(int year)
     {
-        var thisYear = clock.GetLocalNow().LocalDate().Year;
-        return year >= thisYear - 1 && year <= thisYear + 1;
+        var today = clock.GetLocalNow().LocalDate();
+        return year >= today.Year - 1 && year <= YearSwitch.LastFor(today);
     }
 }

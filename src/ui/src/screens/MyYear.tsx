@@ -29,6 +29,8 @@ interface Draft {
   readonly pensum: string;
   readonly weekdays: readonly WeekdayUse[];
   readonly yearlyDays: string;
+  /** The typed Übertrag; empty while the proposal applies. */
+  readonly carryOver: string;
   readonly canton: Canton | null;
 }
 
@@ -42,23 +44,34 @@ function draftOf(settings: PlannerSettingsView, words: Words): Draft {
     pensum: String(settings.pensum),
     weekdays: settings.weekdays,
     yearlyDays: settings.yearlyDays === null ? '' : words.formats.halfDays(settings.yearlyDays),
+    carryOver: settings.carryOver.typed === null ? '' : words.formats.halfDays(settings.carryOver.typed),
     canton: settings.canton,
   };
 }
 
-/** The draft as the host reads it, or null when the Pensum or the yearly days do not read as numbers. */
-function inputOf(year: number, draft: Draft, words: Words): PlannerSettingsInput | null {
-  const pensum = words.formats.readWhole(draft.pensum);
-  const yearlyDays = draft.yearlyDays.trim() === '' ? null : words.formats.readHalfDays(draft.yearlyDays);
-  if (pensum === null || (draft.yearlyDays.trim() !== '' && yearlyDays === null)) {
-    return null;
-  }
-
-  return { year, pensum, weekdays: [...draft.weekdays], yearlyDays, canton: draft.canton };
+/** An optional field in half days: null while empty, the number typed, or undefined when it does not read as one. */
+function halfDaysOf(text: string, words: Words): number | null | undefined {
+  return text.trim() === '' ? null : (words.formats.readHalfDays(text) ?? undefined);
 }
 
 /**
- * «Mein Jahr» of the shown year: Pensum, each weekday working or free, yearly holiday days (empty: prefilled), canton,
+ * The draft as the host reads it, or null when the Pensum, the yearly days or the Übertrag do not read as numbers. An
+ * empty Übertrag goes as null, so the proposal applies and a number typed before is removed.
+ */
+function inputOf(year: number, draft: Draft, words: Words): PlannerSettingsInput | null {
+  const pensum = words.formats.readWhole(draft.pensum);
+  const yearlyDays = halfDaysOf(draft.yearlyDays, words);
+  const carryOver = halfDaysOf(draft.carryOver, words);
+  if (pensum === null || yearlyDays === undefined || carryOver === undefined) {
+    return null;
+  }
+
+  return { year, pensum, weekdays: [...draft.weekdays], carryOver, yearlyDays, canton: draft.canton };
+}
+
+/**
+ * «Mein Jahr» of the shown year: Pensum, each weekday working or free, yearly holiday days (empty: prefilled), the
+ * Übertrag (empty: last year's remaining days, as the host proposes them), canton,
  * the public holidays to tick, whether they are loaded with the way to load them again, and their source.
  */
 export function MyYear({ year, revision, load, onClose, onChanged, onTick }: MyYearProps) {
@@ -198,6 +211,21 @@ export function MyYear({ year, revision, load, onClose, onChanged, onTick }: MyY
             onInput={(event) => edit({ yearlyDays: event.currentTarget.value })}
           />
           <small class="hint">{texts.prefilled(formats.halfDays(settings.prefilledYearlyDays))}</small>
+        </label>
+        <label class="field">
+          <span>{texts.carryOver}</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            size={5}
+            value={draft.carryOver}
+            placeholder={formats.halfDays(settings.carryOver.proposal)}
+            onInput={(event) => edit({ carryOver: event.currentTarget.value })}
+          />
+          <small class="hint">
+            {texts.carryOverProposal(formats.halfDays(settings.carryOver.proposal), settings.carryOver.provisional)}
+          </small>
         </label>
         <label class="field">
           <span>{texts.canton}</span>

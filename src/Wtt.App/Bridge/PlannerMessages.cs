@@ -6,13 +6,21 @@ namespace Wtt.App.Bridge;
 // week's messages; the host supplies every month, day, status, count and share, so the UI only posts gestures as dates and
 // formats the answers.
 
-/// <summary>What a date is: a public holiday that counts — also on a weekend or a free weekday — the weekend, a free weekday or a workday.</summary>
+/// <summary>What a date is: a public holiday that counts — also on a weekend or a free weekday — a Brückentag, the weekend, a free weekday or a workday.</summary>
 public enum DayType
 {
     Workday,
     Weekend,
-    FreeDay,
+    FreeWeekday,
+    EmployerDay,
     PublicHoliday,
+}
+
+/// <summary>What a gesture changes: the person's bookings, or the employer's Brückentage.</summary>
+public enum Layer
+{
+    Bookings,
+    EmployerDays,
 }
 
 /// <summary>How much of a date is work, or how much of it a public holiday takes.</summary>
@@ -31,7 +39,7 @@ public enum Part
 }
 
 /// <summary>The year's months laid out as columns or as rows.</summary>
-public enum MonthLayout
+public enum YearLayout
 {
     Columns,
     Rows,
@@ -55,14 +63,14 @@ public enum LoadReason
     Invalid,
 }
 
-/// <summary>What a drag does to the bookable dates it covers.</summary>
+/// <summary>What a drag does to the dates it covers in its layer: book or set, else erase or remove.</summary>
 public enum DragKind
 {
     Book,
     Erase,
 }
 
-/// <summary>What an edit changed.</summary>
+/// <summary>What an edit changed: bookings, a tick, or Brückentage — set by a drag, set whole or half by a click, or removed.</summary>
 public enum EditOutcome
 {
     Nothing,
@@ -72,15 +80,20 @@ public enum EditOutcome
     Removed,
     Ticked,
     Unticked,
+    Set,
+    SetWhole,
+    SetHalf,
 }
 
-/// <summary>What a click on a day would change: its booking, or nothing — a click never ticks.</summary>
+/// <summary>What a click on a day would change in its layer: its booking or its Brückentag, or nothing — a click never ticks.</summary>
 public enum ClickOutcome
 {
     Nothing,
     BookedWhole,
     BookedHalf,
     Removed,
+    SetWhole,
+    SetHalf,
 }
 
 /// <summary>«Mein Jahr» offers each weekday Monday to Friday as working or free only.</summary>
@@ -93,8 +106,14 @@ public enum WeekdayUse
 /// <summary>Without a year, the current one.</summary>
 public sealed record YearRequest(int? Year = null);
 
-/// <summary>A year's holiday days in half days: yearly, taken, planned and left, taken and planned also in ‰ of yearly.</summary>
-public sealed record YearCounts(int Yearly, int Taken, int Planned, int Left, int TakenPermille, int PlannedPermille);
+/// <summary>
+/// A year's holiday days in half days: yearly, carried over from last year, taken, planned and left; taken and planned also
+/// in ‰ of yearly and carried over.
+/// </summary>
+public sealed record YearCounts(int Yearly, int CarriedOver, int Taken, int Planned, int Left, int TakenPermille, int PlannedPermille);
+
+/// <summary>The days carried into the year, «Übertrag», in half days: typed, else proposed — provisional while it may still change.</summary>
+public sealed record CarryOverView(int Amount, bool Typed, bool Provisional);
 
 /// <summary>The load state of the canton's public holidays of a year: the date they were loaded, or why they are not.</summary>
 public sealed record HolidayLoadView(HolidayLoad Status, CalendarDay? LoadedOn, LoadReason? Reason);
@@ -103,46 +122,73 @@ public sealed record HolidayLoadView(HolidayLoad Status, CalendarDay? LoadedOn, 
 public sealed record PublicHolidayView(string Name, Part Share, bool Counts, bool Offered, bool Ticked);
 
 /// <summary>
-/// A date of the planner's year: its kind and work share, the booking and the half days it counts, the share of the
-/// public holidays that count, every public-holiday entry on it, whether it is a bridge day, past or today, and what a
-/// click on it would change.
+/// A date of the planner's year: its kind, ISO week number and work share, the booking and the half days it counts, the
+/// share of the public holidays that count, every public-holiday entry on it, its Brückentag, whether it is a «Tipp», past
+/// or today, and what a click on it would change in the bookings and in the Brückentage.
 /// </summary>
 public sealed record PlanDay(
     CalendarDay Day,
     DayType Kind,
+    int Week,
     Share Share,
     Part? Booking,
     int Counted,
     Share PublicHolidayShare,
     IReadOnlyList<PublicHolidayView> PublicHolidays,
-    bool Bridge,
+    Part? EmployerDay,
+    bool Tip,
     bool Past,
     bool Today,
-    ClickOutcome OnClick);
+    ClickOutcome OnClick,
+    ClickOutcome OnEmployerClick);
 
 public sealed record MonthView(int Month, IReadOnlyList<PlanDay> Days);
 
-/// <summary>A year of the planner; previous and next are null at the ends of the year switch.</summary>
+/// <summary>
+/// A stretch where few holiday days buy many days off in a row: its first and last date, the days off in it, its cost in
+/// half days, and the dates booking it would change with the booking each would hold.
+/// </summary>
+public sealed record SuggestionView(CalendarDay From, CalendarDay To, int DaysOff, int Cost, IReadOnlyList<PreviewDay> Days);
+
+/// <summary>
+/// A year of the planner; previous and next are null at the ends of the year switch. Its suggestions run from today on,
+/// best first — none for a past year.
+/// </summary>
 public sealed record YearView(
     int Year,
     int? Previous,
     int? Next,
     CalendarDay Today,
-    MonthLayout Layout,
+    YearLayout Layout,
     YearCounts Counts,
+    CarryOverView CarryOver,
     HolidayLoadView Load,
-    IReadOnlyList<MonthView> Months);
+    IReadOnlyList<MonthView> Months,
+    IReadOnlyList<SuggestionView> Suggestions);
 
-/// <summary>A drag from its anchor to the date the pointer reached; for a preview, the date it reaches now.</summary>
-public sealed record DragRequest(int Year, string Anchor, string To);
+/// <summary>A drag in a layer from its anchor to the date the pointer reached; for a preview, the date it reaches now.</summary>
+public sealed record DragRequest(int Year, string Anchor, string To, Layer Layer);
 
 /// <summary>A date a drag would change, with the booking it would then hold.</summary>
 public sealed record PreviewDay(string Date, Part? Booking);
 
-/// <summary>What a drag would do: book or erase, from the earlier of its dates to the later, the dates it changes, the counts after it and the change in half days.</summary>
-public sealed record PreviewView(DragKind Mode, CalendarDay From, CalendarDay To, IReadOnlyList<PreviewDay> Days, YearCounts CountsAfter, int Change);
+/// <summary>A date a drag in the Brückentage would change, with the Brückentag it would then hold.</summary>
+public sealed record PreviewEmployerDay(string Date, Part? EmployerDay);
 
-public sealed record ClickRequest(int Year, string Date);
+/// <summary>
+/// What a drag would do: book or set, else erase or remove; from the earlier of its dates to the later, the dates it
+/// changes in its layer — bookings in days, Brückentage in employer days — the counts after it and the change in half days.
+/// </summary>
+public sealed record PreviewView(
+    DragKind Mode,
+    CalendarDay From,
+    CalendarDay To,
+    IReadOnlyList<PreviewDay> Days,
+    IReadOnlyList<PreviewEmployerDay> EmployerDays,
+    YearCounts CountsAfter,
+    int Change);
+
+public sealed record ClickRequest(int Year, string Date, Layer Layer);
 
 /// <summary>«Mein Jahr»'s tick box: the date's entry of the share, ticked or not.</summary>
 public sealed record TickRequest(int Year, string Date, Part Share, bool Ticked);
@@ -153,8 +199,14 @@ public sealed record RestoreDay(string Date, Part? Before, Part? After);
 /// <summary>A tick a restore sets, of the date's entry of the share.</summary>
 public sealed record RestoreTick(string Date, Part Share, bool Before, bool After);
 
-/// <summary>The request that reverses an edit, exactly the bookings and ticks it changed; the UI sends it back unchanged.</summary>
-public sealed record RestoreRequest(int Year, IReadOnlyList<RestoreDay> Days, IReadOnlyList<RestoreTick> Ticks);
+/// <summary>A Brückentag a restore sets: as it is before the restore and as the restore leaves it.</summary>
+public sealed record RestoreEmployerDay(string Date, Part? Before, Part? After);
+
+/// <summary>The request that reverses an edit, exactly the bookings, ticks and Brückentage it changed; the UI sends it back unchanged.</summary>
+public sealed record RestoreRequest(int Year, IReadOnlyList<RestoreDay> Days, IReadOnlyList<RestoreTick> Ticks, IReadOnlyList<RestoreEmployerDay> EmployerDays);
+
+/// <summary>Books the year's suggestion from its first to its last date, as the year answer listed it.</summary>
+public sealed record SuggestionRequest(int Year, string From, string To);
 
 /// <summary>
 /// What an edit changed — from the first to the last date changed, the change in counted half days and, for a tick, the
@@ -171,8 +223,14 @@ public sealed record OfferedHolidayView(CalendarDay Day, Part Share, string Name
 public sealed record HolidaySourceView(string Name, string Licence);
 
 /// <summary>
+/// «Mein Jahr»'s carry-over in half days: the number typed for the year or null where the proposal applies, the proposal
+/// from last year's left, and whether the proposal is provisional.
+/// </summary>
+public sealed record CarryOverSettingView(int? Typed, int Proposal, bool Provisional);
+
+/// <summary>
 /// «Mein Jahr» of a year: the settings in force on its 1 January — yearly days null where prefilled — every canton to
-/// choose from, the entries to tick, the load state, and the source with its licence.
+/// choose from, the carry-over, the entries to tick, the load state, and the source with its licence.
 /// </summary>
 public sealed record PlannerSettingsView(
     int Year,
@@ -182,15 +240,19 @@ public sealed record PlannerSettingsView(
     int PrefilledYearlyDays,
     Canton? Canton,
     IReadOnlyList<Canton> Cantons,
+    CarryOverSettingView CarryOver,
     IReadOnlyList<OfferedHolidayView> Offered,
     HolidayLoadView Load,
     HolidaySourceView Source);
 
-/// <summary>«Mein Jahr» to save for a year: Monday to Friday, yearly days in half days or null to keep them prefilled, canton or null for none.</summary>
-public sealed record PlannerSettingsInput(int Year, int Pensum, IReadOnlyList<WeekdayUse> Weekdays, int? YearlyDays = null, Canton? Canton = null);
+/// <summary>
+/// «Mein Jahr» to save for a year: Monday to Friday, the carry-over typed in half days or null for the proposal, yearly
+/// days in half days or null to keep them prefilled, canton or null for none.
+/// </summary>
+public sealed record PlannerSettingsInput(int Year, int Pensum, IReadOnlyList<WeekdayUse> Weekdays, int? CarryOver, int? YearlyDays = null, Canton? Canton = null);
 
 public sealed record ReloadRequest(int Year);
 
-public sealed record LayoutInput(MonthLayout Layout);
+public sealed record LayoutInput(YearLayout Layout);
 
-public sealed record LayoutView(MonthLayout Layout);
+public sealed record LayoutView(YearLayout Layout);

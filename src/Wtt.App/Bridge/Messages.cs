@@ -70,14 +70,19 @@ public enum SegmentKind
 /// <summary>A stretch of a day's timeline in minutes after its midnight; running on today's stretch that reaches now.</summary>
 public sealed record Segment(SegmentKind Kind, int Start, int End, bool Running);
 
-/// <summary>What counts on a day: a holiday or half a one booked, a public holiday or half a one, or a free day.</summary>
+/// <summary>
+/// What counts on a day: a holiday booked whole or half, a public holiday or half a one, a Brückentag or half a one, or a
+/// free weekday. A day off for two reasons carries a mark for each: a half public holiday beside a half Brückentag both halves.
+/// </summary>
 public enum MarkKind
 {
-    Holiday,
-    HalfHoliday,
+    Booked,
+    HalfBooked,
     PublicHoliday,
     HalfPublicHoliday,
-    FreeDay,
+    EmployerDay,
+    HalfEmployerDay,
+    FreeWeekday,
 }
 
 /// <summary>A mark of a day; a public holiday's carries the names of those that count, in the app's language.</summary>
